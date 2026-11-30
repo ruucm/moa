@@ -95,7 +95,11 @@ const shareAllows = (scope, p) => {
     const n = String(m).normalize('NFC')
     if (n.endsWith('/') ? dec.startsWith(n) : dec === n) return true
   }
-  for (const a of scope.a || []) if (dec === a || dec.startsWith(a + '/')) return true
+  // A review proxy as the page names it — '/studio/<episode>' opens that episode's routes, '/studio' all of them.
+  for (const a of scope.a || []) {
+    const n = String(a).normalize('NFC')
+    if (dec === n || dec.startsWith(n + '/')) return true
+  }
   return false
 }
 

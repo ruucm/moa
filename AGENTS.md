@@ -94,8 +94,10 @@ sees **that one document only** — other docs, projects, APIs and media are blo
 
 - The guest loads only the media the page uses: the top-level `public/` folders (or root files)
   named in the doc source and in everything it imports by a relative path (`../src/*.jsx`
-  components, their JSON/CSV data, raw `.md`), plus the review proxies the `.mdx` itself names
-  (`api="/studio"`). The scope is read again whenever a guest cookie is minted (opening
+  components, their JSON/CSV data, raw `.md`), plus the review proxies the `.mdx` itself names, down
+  to the segment below the proxy: `api="/studio/<episode>"` opens that episode's routes and not the
+  studio's list or other episodes; a bare `api="/studio"` (the board of every episode) opens all of
+  it, and so does a path the page builds in code. The scope is read again whenever a guest cookie is minted (opening
   `/s/<token>`, loading the page), so media added to the page after sharing opens on reload.
   Code: `lib/shares.mjs` (`docScope`), checked in `middleware.js`.
 - A path with a dot segment (`/a/../b`, `%2E%2E`, `a%2F..%2Fb`) gets a 400 before any check —

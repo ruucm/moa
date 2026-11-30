@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { reviewRoot } from '../scripts/review-fixtures.mjs'
 import { login } from './review-session.mjs'
+import { scanSources } from '../lib/shares.mjs'
 
 // A member an admin allows to share makes links for the documents of their projects, and sees and revokes their own.
 // Their links never open more than they may now: while sharing, the project or the account is taken away the link
@@ -117,18 +118,36 @@ test("a member's link opens no review proxy, an admin's does", async ({ page, br
   const adminLink = (await made(page.request)).share
   const memberLink = (await made(member.request)).share
   expect(adminLink.token).not.toBe(memberLink.token) // a link per maker
-  expect(adminLink.api).toEqual(['/studio'])
+  expect(adminLink.api).toEqual(['/studio/review-episode']) // the episode the page names, not the whole studio
   expect(memberLink.api).toEqual([])
 
-  for (const [link, proxies] of [[adminLink, ['/studio']], [memberLink, []]]) {
+  for (const [link, proxies] of [[adminLink, ['/studio/review-episode']], [memberLink, []]]) {
     const guest = await browser.newContext({ baseURL })
     const view = await guest.newPage()
     await view.goto(`/s/${link.token}`)
     await expect(view.getByRole('heading', { name: 'Live review', level: 1 })).toBeVisible()
     expect((await guestScope(guest)).a).toEqual(proxies)
+    // The gate. The review server proxies nothing, so a path let through ends in a 404 instead of a 401.
+    const status = (p) => view.request.get(p).then((r) => r.status())
+    expect(await status('/studio/review-episode/progress')).toBe(proxies.length ? 404 : 401)
+    expect(await status('/studio/projects')).toBe(401) // every episode's list
+    expect(await status('/studio/progress')).toBe(401) // the board of every episode
+    expect(await status('/studio/other-episode/progress')).toBe(401)
+    expect(await status('/studio/review-episode-2/progress')).toBe(401) // a segment, not a prefix of a name
     await guest.close()
   }
   await context.close()
+})
+
+test('a page opens the review proxy paths it names, down to the episode', () => {
+  const scan = (text) => scanSources([{ file: 'page.mdx', text }]).api
+  expect(scan('<StageProgress api="/studio/586_전문가형_약국" stage="p3" />')).toEqual(['/studio/586_전문가형_약국'])
+  expect(scan('<ClipReview api="/studio/586_%EC%95%BD%EA%B5%AD" />')).toEqual(['/studio/586_약국'])
+  expect(scan('<StageProgress api="/studio/a" />\n<ClipReview api="/studio/b" />')).toEqual(['/studio/a', '/studio/b'])
+  expect(scan('<ProductionBoard api="/studio" />')).toEqual(['/studio']) // the board shows every episode
+  expect(scan('<ClipReview api={`/studio/${episode}`} />')).toEqual(['/studio']) // built in code: the whole proxy, as before
+  expect(scan('<ClipReview api="/reviewapi2" />')).toEqual(['/reviewapi2'])
+  expect(scan('![x](/studio-notes/a.png) <a href="/studios/b">b</a>')).toEqual([])
 })
 
 test("a member's link stops while sharing, the project or the account is taken away, and comes back", async ({ page, browser, baseURL }) => {
