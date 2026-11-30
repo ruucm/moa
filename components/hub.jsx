@@ -6,7 +6,7 @@ import HubIdentity from '../features/hub/hub-identity.jsx'
 import ProjectCard from '../features/hub/project-card.jsx'
 import ProjectToolbar from '../features/hub/project-toolbar.jsx'
 import useProjectOrder from '../features/hub/use-project-order.js'
-import SettingsPanel from '../features/settings/settings-panel.jsx'
+import SettingsPanel, { SharedLinksDialog } from '../features/settings/settings-panel.jsx'
 import AddProjectModal from '../features/settings/add-project-modal.jsx'
 import GlobalSearch, { SearchButton, useSearchShortcut } from '../features/search/GlobalSearch.jsx'
 import styles from '../features/hub/hub.module.css'
@@ -15,6 +15,9 @@ export default function Hub() {
   const { data: index, error, reload } = useIndex()
   const owner = !!index?.owner
   const authed = owner || !!index?.member
+  // A member an admin allows to share keeps their links here; an admin has every link in Settings.
+  const memberShares = !owner && !!index?.user?.canShare
+  const [showShares, setShowShares] = useState(false)
   useWatch(null, authed, reload)
   const [user, setUser] = useState(null)
   const [projectTools, setProjectTools] = useState({})
@@ -95,6 +98,7 @@ export default function Hub() {
             {showWorkspaceMenu && <div className={styles.workspaceMenu} ref={workspaceMenuRef}>
               {(user?.name || index.user?.name) && <div className={styles.workspaceUser}><span>Signed in as</span><strong>{user?.name || index.user.name}</strong></div>}
               {owner && <button onClick={() => { workspaceTriggerRef.current?.focus(); setShowWorkspaceMenu(false); setShowSettings(true) }}><Icon name="settings" size={17}/>Settings</button>}
+              {memberShares && <button onClick={() => { workspaceTriggerRef.current?.focus(); setShowWorkspaceMenu(false); setShowShares(true) }}><Icon name="link" size={17}/>Shared links</button>}
               <button disabled={loggingOut} onClick={logout}><Icon name="logOut" size={17}/>Log out</button>
             </div>}
           </div>}
@@ -118,6 +122,7 @@ export default function Hub() {
       </>}
     </main>
     {owner && showSettings && <SettingsPanel index={index} reload={reload} onClose={() => setShowSettings(false)} />}
+    {memberShares && showShares && <SharedLinksDialog index={index} onClose={() => setShowShares(false)} />}
     {owner && showAdd && <AddProjectModal reload={reload} onClose={() => setShowAdd(false)} />}
     {authed && <GlobalSearch open={showSearch} onClose={() => setShowSearch(false)} index={index} />}
   </div>

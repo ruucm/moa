@@ -88,6 +88,28 @@ function Members({ index }) {
       setBusy(false)
     }
   }
+  // Let a member create share links for their projects' documents, or stop it — their links follow (lib/shares.mjs).
+  const toggleShare = async (u) => {
+    if (busy) return
+    const next = !u.canShare
+    const show = (canShare) => setData((previous) => ({
+      ...previous,
+      users: previous.users.map((user) => user.id === u.id ? { ...user, canShare } : user),
+    }))
+    show(next)
+    setBusy(true)
+    setMessage(null)
+    try {
+      await requestJSON('/api/users/update', { id: u.id, canShare: next })
+      setMessage({ text: next ? `${u.name} can now create share links.` : `${u.name} can no longer create share links. Their links stop working.` })
+      await load()
+    } catch (e) {
+      show(!next)
+      setMessage({ tone: 'danger', text: e.message })
+    } finally {
+      setBusy(false)
+    }
+  }
   if (loadError && !data) return <EmptyState icon="users" title="Could not load team members" description={loadError} action={<Button onClick={load}>Try again</Button>} />
   if (!data) return <div className={styles.loading} role="status">Loading team members…</div>
   return <div className={styles.stack}>
@@ -107,8 +129,13 @@ function Members({ index }) {
           <div className={styles.rowText}><div className={styles.nameLine}><strong>{u.name}</strong><StatusBadge tone={u.disabled ? 'warning' : 'neutral'}>{u.disabled ? 'Disabled' : u.role === 'admin' ? 'Admin' : 'Member'}</StatusBadge></div><span>{u.email}</span></div>
           <div className={styles.rowActions}>{u.role !== 'admin' && <Button variant="secondary" size="sm" disabled={busy} aria-expanded={editing === u.id} onClick={() => setEditing(editing === u.id ? null : u.id)}>{editing === u.id ? 'Close access' : 'Edit access'}</Button>}{!u.disabled && <Button variant="ghost" size="sm" disabled={busy} onClick={() => resetLink(u)}>Reset password</Button>}<Button variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmation({ title: u.disabled ? 'Reactivate this account?' : 'Disable this account?', description: `${u.name} will ${u.disabled ? 'regain access to their projects.' : 'lose access to their projects immediately.'}`, label: u.disabled ? 'Reactivate' : 'Disable', action: () => run(() => requestJSON('/api/users/update', { id: u.id, disabled: !u.disabled }), u.disabled ? 'Account reactivated.' : 'Account disabled.') })}>{u.disabled ? 'Reactivate' : 'Disable'}</Button><Button variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmation({ title: 'Delete this team member?', description: `${u.name} (${u.email}) will be deleted and will lose access to their projects.`, label: 'Delete account', action: () => run(() => requestJSON('/api/users/update', { id: u.id, remove: true }), 'Account deleted.') })}>Delete</Button></div>
         </div>
-        <p className={styles.accessSummary}>{u.role === 'admin' ? 'Access to all projects.' : names(u.projects)}</p>
+        <p className={styles.accessSummary}>{u.role === 'admin' ? 'Access to all projects.' : `${names(u.projects)}${u.canShare ? ' · Can create share links' : ''}`}</p>
         {editing === u.id && <ProjectPicker projects={projects} selected={u.projects || []} onToggle={(slug) => grant(u, slug)} disabled={busy} />}
+        {editing === u.id && <fieldset className={styles.picker} disabled={busy}>
+          <legend>Sharing</legend>
+          <label className={styles.projectChoice}><input type="checkbox" checked={!!u.canShare} onChange={() => toggleShare(u)} /><span>Can create share links</span></label>
+          <p className={styles.help}>Anyone with a link this member creates can view that one document without signing in. Turning this off stops their links, and turning it back on restores them.</p>
+        </fieldset>}
       </div>)}</div>}
     </section>
     {data.invites.length > 0 && <section className={styles.section}><div className={styles.sectionHeading}><h3>Pending invitations <span>{data.invites.length}</span></h3></div><div className={styles.list}>{data.invites.map((i) => <div className={styles.row} key={i.token}><div className={styles.rowText}><strong>{i.role === 'admin' ? 'Invite admin' : names(i.projects)}</strong><span>Expires {new Date(i.exp).toLocaleDateString('en-US')} · Single use</span></div><div className={styles.rowActions}><Button variant="secondary" size="sm" onClick={async () => setMessage({ text: (await copyText(`${location.origin}/join/${i.token}`)) ? 'Invitation link copied.' : 'Copy the displayed URL manually.' })}>Copy link</Button><Button variant="ghost" size="sm" disabled={busy} onClick={() => run(() => requestJSON('/api/users/invite', { remove: i.token }), 'Invitation revoked.')}>Revoke</Button></div></div>)}</div></section>}
@@ -117,7 +144,9 @@ function Members({ index }) {
   </div>
 }
 
-function Shares({ index }) {
+// Every link for an admin (a member's link names the member); a member's own links in their Shared links dialog
+// (`mine`). A paused link is a member's link its maker may no longer open — it works again once that is undone.
+function Shares({ index, mine = false }) {
   const [shares, setShares] = useState(null)
   const [error, setError] = useState(null)
   const [message, setMessage] = useState(null)
@@ -127,11 +156,11 @@ function Shares({ index }) {
   const revoke = async (token) => { setBusy(token); try { await requestJSON('/api/share/remove', { token }); setMessage({ text: 'Share link revoked.' }); await load() } catch (e) { setMessage({ tone: 'danger', text: e.message }) } finally { setBusy(null) } }
   return <div className={styles.stack}>
     <Feedback message={message} />
-    <div className={styles.sectionHeading}><div><h3>Shared documents</h3><p>Anyone with a link can view only that document.</p></div><Icon name="link" size={22} /></div>
+    <div className={styles.sectionHeading}><div><h3>{mine ? 'Documents you shared' : 'Shared documents'}</h3><p>{mine ? 'Anyone with a link can view only that document. Your links stop working if you lose access to the project or to sharing.' : 'Anyone with a link can view only that document.'}</p></div><Icon name="link" size={22} /></div>
     {error && <InlineAlert tone="danger">{error}<Button variant="ghost" size="sm" onClick={load}>Try again</Button></InlineAlert>}
     {!shares && !error && <div className={styles.loading} role="status">Loading shared links…</div>}
     {shares?.length === 0 && <EmptyState icon="link" title="No shared documents" description="Use Share on a document to create a link." />}
-    {shares?.length > 0 && <><div className={styles.list}>{shares.map((s) => { const p = (index.projects || []).find((p) => p.slug === s.slug); const doc = p?.docs.find((d) => d.slug === s.doc); return <div className={styles.row} key={s.token}><span className={styles.rowIcon}><Icon name="file" size={20} /></span><div className={styles.rowText}><strong>{doc?.title || s.doc}</strong><span>{p?.title || s.slug} · {(s.createdAt || '').slice(0, 10)}</span></div><div className={styles.rowActions}><Button variant="secondary" size="sm" onClick={async () => setMessage({ text: (await copyText(`${location.origin}/s/${s.token}`)) ? 'Share link copied.' : 'Copy the displayed URL manually.' })}>Copy link</Button><Button variant="ghost" size="sm" disabled={!!busy} loading={busy === s.token} onClick={() => revoke(s.token)}>Revoke</Button></div></div>})}</div><p className={styles.help}>Revoked links stop working immediately. Existing media access expires within 6 hours.</p></>}
+    {shares?.length > 0 && <><div className={styles.list}>{shares.map((s) => { const p = (index.projects || []).find((p) => p.slug === s.slug); const doc = p?.docs.find((d) => d.slug === s.doc); return <div className={styles.row} key={s.token}><span className={styles.rowIcon}><Icon name="file" size={20} /></span><div className={styles.rowText}><div className={styles.nameLine}><strong>{doc?.title || s.doc}</strong>{s.active === false && <StatusBadge tone="warning">Paused</StatusBadge>}</div><span>{p?.title || s.slug} · {(s.createdAt || '').slice(0, 10)}{!mine && s.createdBy && ` · by ${s.creatorName || 'a deleted member'}`}</span>{s.active === false && s.reason && <span>{s.reason}</span>}</div><div className={styles.rowActions}><Button variant="secondary" size="sm" onClick={async () => setMessage({ text: (await copyText(`${location.origin}/s/${s.token}`)) ? 'Share link copied.' : 'Copy the displayed URL manually.' })}>Copy link</Button><Button variant="ghost" size="sm" disabled={!!busy} loading={busy === s.token} onClick={() => revoke(s.token)}>Revoke</Button></div></div>})}</div><p className={styles.help}>Revoked links stop working immediately. Existing media access expires within 6 hours.</p></>}
   </div>
 }
 
@@ -151,6 +180,13 @@ function Projects({ index, reload }) {
     <section className={styles.section}><div className={styles.sectionHeading}><div><h3>Connected projects <span>{external.length}</span></h3><p>Reports from external folders, together in MOA.</p></div></div>{external.length === 0 ? <p className={styles.help}>No external projects connected yet.</p> : <div className={styles.list}>{external.map((p) => <div className={styles.row} key={p.slug}><span className={styles.rowIcon}><Icon name="folder" size={20} /></span><div className={styles.rowText}><strong>{p.title || (index.projects || []).find((item) => item.slug === p.slug)?.title || p.slug}</strong><code>{p.path}</code></div><Button variant="ghost" size="sm" disabled={!!busy} onClick={() => setRemove(p)}>Unregister</Button></div>)}</div>}</section>
     <section className={styles.section}><div className={styles.sectionHeading}><div><h3>Local projects <span>{builtin.length}</span></h3><p>Show hidden projects again from here.</p></div></div><div className={styles.list}>{builtin.map((p) => <div className={styles.row} key={p.slug}><span className={styles.rowIcon}><Icon name="folder" size={20} /></span><div className={styles.rowText}><div className={styles.nameLine}><strong>{p.title}</strong>{hidden.has(p.slug) && <StatusBadge tone="neutral">Hidden</StatusBadge>}{p.demo && <StatusBadge tone="neutral">Demo</StatusBadge>}</div><code>moa/{p.root}/{p.slug}</code></div><Button variant="secondary" size="sm" disabled={!!busy} loading={busy === p.slug} onClick={() => change('/api/hide', { slug: p.slug, hidden: !hidden.has(p.slug) }, hidden.has(p.slug) ? 'Project is visible again.' : 'Project hidden.')}>{hidden.has(p.slug) ? 'Show again' : 'Hide'}</Button></div>)}</div></section>
   </div>
+}
+
+// The links a member who may share created — copy or revoke them. Admins have every link under Settings → Shared links.
+export function SharedLinksDialog({ index, onClose }) {
+  return <Dialog open onClose={onClose} title="Shared links" description="Copy or revoke the document links you created." size="lg">
+    <Shares index={index} mine />
+  </Dialog>
 }
 
 export default function SettingsPanel({ index, onClose, reload }) {

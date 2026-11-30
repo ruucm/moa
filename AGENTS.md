@@ -30,15 +30,18 @@ npm run add-user -- <email> <name> <pw> admin   # add an account directly (users
 
 - **Roles**: `member` sees only invited projects (the account's `projects` array), with live
   updates. `admin` sees everything. Admin-only APIs
-  (`/api/chat`·`trigger`·`add`·`remove`·`browse`·`order*`·`hide`·`projects/update`·`doc/update`·`share*`·`session*`·`users*`·`claude`)
+  (`/api/chat`·`trigger`·`add`·`remove`·`browse`·`order*`·`hide`·`projects/update`·`doc/update`·`session*`·`users*`·`claude`)
   are double-guarded: middleware path blocking + route guards (`guardAdmin` in `lib/api.mjs`).
   `/api/projects`·`/api/doc`·`/api/watch` filter by the member's `projects`.
+  `/api/share*` is open to members an admin allows to share (the account's `canShare`, off by
+  default) for the documents of their projects — the route checks users.json on every request
+  (see "Sharing one document externally").
   (Note: `public/` media is reachable by any logged-in member who guesses the path.)
 - **Invites**: a project sidebar's "👥 Invite" (that project only) or hub ⚙ settings →
   invite link (`/join/<token>`, 7 days, single-use) → invitee sets name/email/password.
   Per-member project access is editable in ⚙ settings.
   API: `GET /api/users` · `POST /api/users/invite {role?, projects?}` (`{remove: token}`
-  revokes) · `POST /api/users/update {id, disabled|remove|projects}` ·
+  revokes) · `POST /api/users/update {id, disabled|remove|projects|canShare}` ·
   `POST /api/signup {token,email,name,password}` (public).
 - **Password reset** (team accounts only — there is no self-service "forgot password"): an admin
   clicks a member's "Reset password" in ⚙ settings → Team members, which copies a reset link
@@ -63,15 +66,31 @@ npm run add-user -- <email> <name> <pw> admin   # add an account directly (users
     -H 'Content-Type: application/json' -d '{"password":"…"}'   # or {"email":"…","password":"…"}
   curl -s -b /tmp/moa.jar http://localhost:5001/api/projects     # then pass -b /tmp/moa.jar
   ```
-- `GET /api/me` → `{role, name, email}`. `/api/projects` marks `owner:true` (admin) /
-  `member:true` for the UI.
+- `GET /api/me` → `{role, name, email, canShare}`. `/api/projects` marks `owner:true` (admin) /
+  `member:true` for the UI, with `user.canShare` for a member.
 - `MOA_NO_AUTH=1` disables auth — only for machine-local use.
 - With no password/accounts configured, everything stays locked (safe default on an open port).
 
 ## Sharing one document externally
 
-The **🔗 Share** button in a doc's sidebar copies a share URL (`/s/<token>`). The recipient
+The **🔗 Share** button in a doc's header copies a share URL (`/s/<token>`). The recipient
 sees **that one document only** — other docs, projects, APIs and media are blocked.
+
+- Who shares: an admin, any document; a member, the documents of their projects once an admin
+  allows it — ⚙ Settings → Team members → Edit access → Sharing → "Can create share links"
+  (off for every member until then). Without it a member sees no Share button and the API refuses.
+- An admin's link — made with the owner password, by an admin account, or by `share.py` /
+  `checkpoint.py`, which run as the owner — works as links always did: one per document, the same
+  for every admin, tied to no account. A member gets a link of their own per document, which
+  remembers them (`createdBy` in shares.json is their account id). Sharing again keeps the token.
+- A member's link never opens more than the member may open now. While the account is disabled,
+  loses the project, or has sharing turned off, the link stops: `/s/<token>` sends visitors to the
+  login page and the doc API refuses at once (a guest's media cookie lapses within 6 hours, as on
+  revocation). Undoing it brings the link back; deleting the account deletes its links. Code:
+  `shareStatus` in `lib/shares.mjs` — every way in (`/s/<token>`, its preview, `/api/doc`,
+  `/api/projects`) goes through `findShare`, which returns only a link that works.
+- A member's link opens no review proxies: its guests see the page without the live tools it names
+  (`api="/studio/…"`), which reach servers on this machine.
 
 - The guest loads only the media the page uses: the top-level `public/` folders (or root files)
   named in the doc source and in everything it imports by a relative path (`../src/*.jsx`
@@ -84,10 +103,13 @@ sees **that one document only** — other docs, projects, APIs and media are blo
 - Link previews in chat apps: scrapers often refuse og:images on non-standard ports. If you
   care, port-forward external 80 → 5001 and set `MOA_PUBLIC_ORIGIN=http://<public-host>`
   in `.env.local` to pin the OG base URL (otherwise the request Host is used).
-- Manage/revoke from hub ⚙ settings → "Shared doc links". Revocation is immediate
-  (already-issued guest media cookies expire within 6h).
-- API: `GET /api/share` list · `POST /api/share {slug,doc}` create (token reused, scope
-  rescanned) · `POST /api/share/remove {token}` revoke.
+- Manage/revoke: an admin from hub ⚙ Settings → "Shared links" (every link; a member's link names
+  the member, and a stopped one shows as Paused, with the reason); a member who may share from the
+  hub's workspace menu → "Shared links" (their own links). Revocation is immediate (already-issued
+  guest media cookies expire within 6h).
+- API: `GET /api/share` list (an admin: every link, with `active` · `reason`, and `createdBy` ·
+  `creatorName` on a member's link; a member: their own) · `POST /api/share {slug,doc}` create
+  (token reused, scope rescanned) · `POST /api/share/remove {token}` revoke (a member: their own only).
 - Guest cookie: 6h signed cookie, renewed (scope included) on each doc open while the token lives.
 
 ## Registering external projects

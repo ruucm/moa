@@ -7,6 +7,7 @@ import { withPins } from '../../../lib/pins.mjs'
 import { readShareScope } from '../../../lib/auth.mjs'
 import { findShare } from '../../../lib/shares.mjs'
 import { j, getAuth } from '../../../lib/api.mjs'
+import { canShareDocs } from '../../../lib/users.mjs'
 
 export async function GET(req) {
   const auth = getAuth(req)
@@ -14,13 +15,13 @@ export async function GET(req) {
     const idx = buildIndex()
     return j({ owner: true, ...idx, projects: withPins(idx.projects, auth) })
   }
-  // Team member: sees only invited projects (owner:false + member:true)
+  // Team member: sees only invited projects (owner:false + member:true) — canShare shows the Share button
   if (auth) {
     const granted = new Set(auth.user.projects || [])
     const idx = buildIndex()
     return j({
       member: true,
-      user: { name: auth.user.name, role: auth.role },
+      user: { name: auth.user.name, role: auth.role, canShare: canShareDocs(auth.user) },
       projects: withPins(idx.projects.filter((p) => granted.has(p.slug)), auth).map((p) => ({ ...p, path: undefined })),
       hidden: [], registryProjects: [],
     })

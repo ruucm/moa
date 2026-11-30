@@ -45,9 +45,11 @@ const userClaims = async (req) => {
 
 // Paths that must never open for members — chat/trigger spawn processes on this machine.
 // Defense in depth alongside guardAdmin in the route handlers.
+// /api/share is not here: a member an admin allows to share makes and revokes their own links. Whether a member may
+// is in users.json, which the edge can't read — the share routes check it on every request.
 const ADMIN_PATHS = [
   '/api/chat', '/api/trigger', '/api/claude', '/api/browse', '/api/add', '/api/remove',
-  '/api/order', '/api/archive', '/api/hide', '/api/projects/update', '/api/doc/update', '/api/share', '/api/session', '/api/sessions', '/api/users',
+  '/api/order', '/api/archive', '/api/hide', '/api/projects/update', '/api/doc/update', '/api/session', '/api/sessions', '/api/users',
 ]
 const isAdminPath = (p) => ADMIN_PATHS.some((a) => p === a || p.startsWith(a + '/'))
 

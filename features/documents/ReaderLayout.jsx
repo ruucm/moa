@@ -44,6 +44,8 @@ export default function ReaderLayout({ slug, docSlug }) {
   const { data: index, error, reload } = useIndex()
   const owner = !!index?.owner
   const authed = owner || !!index?.member
+  // Admins share any document; a member once an admin allows it (the index only lists the member's projects).
+  const canShare = owner || !!index?.user?.canShare
   const [docVersion, setDocVersion] = useState(0)
   useWatch(slug, authed, () => { reload(); setDocVersion((version) => version + 1) })
   const claude = useClaudeInfo(owner)
@@ -182,7 +184,7 @@ export default function ReaderLayout({ slug, docSlug }) {
         </div>
         <div className={styles.headerActions}>
           {!authed && <StatusBadge tone="neutral">Shared document</StatusBadge>}
-          {owner && doc && <ShareButton slug={slug} doc={doc.slug} />}
+          {canShare && doc && <ShareButton slug={slug} doc={doc.slug} />}
           {cinfo && <Button ref={chatTriggerRef} variant={chatVisible ? 'secondary' : 'ghost'} size="sm" aria-expanded={chatVisible} aria-label={chatVisible ? 'Close AI assistant' : 'Open AI assistant'}
             onClick={() => { setChat((current) => current || { seed: null }); setChatOpen((current) => !current) }}>
             <Icon name="sparkles" size={16} /><span className={styles.aiLabel}>AI assistant</span>
