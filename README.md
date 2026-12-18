@@ -38,7 +38,8 @@ export const date = '2026-09-01'
 
 Save the file — open browsers refresh in seconds. Media goes in `public/<slug>/`.
 Built-in components (no imports): `Stats` `DataTable` `Checks` `Issues` `Timeline`
-`Progress` `Callout` `Badge` `Lessons` `Rules` `MediaGrid` `Updated` `FooterNote`.
+`Progress` `Callout` `Badge` `Lessons` `Rules` `MediaGrid` `Updated` `FooterNote`, slide decks
+(`Deck`) and maps (`PlaceMap`).
 
 **Point your agent at [`AGENTS.md`](AGENTS.md)** — full conventions + HTTP API. Ready-made
 Claude Code skills ship in [`.agents/skills/`](.agents/skills).

@@ -391,8 +391,8 @@ page sticks under the strip with `top: var(--moa-tabs-h)` (0 without the strip).
 ## Shared components (no import needed — injected via MDXProvider)
 
 `Stats` `DataTable` `Checks` `Issues` `Timeline` `Progress` `Callout` `Badge` `Lessons`
-`Rules` `Figure` `MediaGrid` `Updated` `FooterNote` — and for slide decks `Deck` `Slide` `Notes`
-`SlideGrid` `SlideChecklist`
+`Rules` `Figure` `MediaGrid` `Updated` `FooterNote` — for slide decks `Deck` `Slide` `Notes`
+`SlideGrid` `SlideChecklist` — and for maps `PlaceMap`
 
 Implementation: `components/shared.jsx` · usage with live examples:
 `projects/guide/components.mdx` (in the browser: `/p/guide/components`)
@@ -403,6 +403,14 @@ Implementation: `components/shared.jsx` · usage with live examples:
   projector; Markdown and the components above work inside it. Saving the file updates an open
   presentation in place — same slide, running timers kept. Layouts, props and keys:
   `projects/guide/slides.mdx` (`/p/guide/slides`) · implementation `components/report/deck.jsx`.
+
+- **Maps** — `<PlaceMap data={…} />` puts places on an OpenStreetMap map — listings, restaurants, a
+  trip: pins or price tags, numbered bubbles where they crowd, filter chips and a sort over a card list
+  under the map, and a full-screen view with each place's photos and details (Esc closes it). The page
+  supplies the places, the legend, the filters and the sorts as data — for a big map, a JSON file next
+  to the page, imported. Data, filters and keys: `projects/guide/maps.mdx` (`/p/guide/maps`) ·
+  implementation `components/report/map.jsx`. Leaflet 1.9.4 ships in `components/report/vendor/`, so a
+  shared link shows the map too; the tiles are OpenStreetMap's (`tiles` points elsewhere).
 
 - **Images are click-to-zoom** — `Figure`, `MediaGrid` and Markdown `![]()` images all open the
   same viewer (`components/report/lightbox.jsx`); every image on the page is one gallery, so

@@ -1,0 +1,203 @@
+export const title = 'Maps'
+export const group = 'Guide'
+export const order = 4
+export const date = '2026-12-18'
+
+export const art = (label, sky = '#efefeb', ground = '#d8dad2') => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720"><rect width="960" height="720" fill="${sky}"/><circle cx="742" cy="170" r="64" fill="#f7f7f5" opacity=".75"/><path d="M0 520 L180 380 L330 520 L520 330 L730 520 L960 420 V720 H0Z" fill="${ground}"/><text x="480" y="660" text-anchor="middle" font-family="system-ui, sans-serif" font-size="40" fill="#20211f">${label}</text></svg>`)
+
+export const osm = (lat, lon) => `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`
+
+export const trip = {
+  id: 'guide-trip',
+  title: 'A day in Seoul',
+  legend: [
+    { id: 'palace', label: 'Palaces', tone: 'accent' },
+    { id: 'market', label: 'Markets', tone: 'success' },
+    { id: 'walk', label: 'Walks and views', tone: 'info' },
+  ],
+  legendNote: 'Every place and value on this page is an example; positions are approximate.',
+  countLabel: 'Places',
+  countBy: { field: 'group', labels: { palace: 'Palaces', market: 'Markets', walk: 'Walks' } },
+  cluster: { field: 'rating', pick: 'max', prefix: '★ ', format: 'number' },
+  search: { placeholder: 'Search places', fields: ['title', 'subtitle', 'district'] },
+  filters: [
+    { id: 'group', label: 'Kind', field: 'group', options: [{ value: 'palace', label: 'Palaces' }, { value: 'market', label: 'Markets' }, { value: 'walk', label: 'Walks and views' }] },
+    { id: 'district', label: 'District', field: 'district' },
+    { id: 'fee', label: 'Entry', field: 'fee', options: [{ label: 'Free', max: 1 }, { label: 'Under ₩10,000', min: 1, max: 10000 }, { label: '₩10,000 or more', min: 10000 }] },
+    { id: 'more', label: 'More', match: 'all', help: 'every option you pick', options: [{ label: 'Rated 4.5 or more', field: 'rating', min: 4.5 }, { label: 'Open every day', field: 'closed', value: 'none' }, { label: 'Has photos', field: 'photoCount', min: 1 }] },
+  ],
+  sorts: [{ label: 'Best rated', field: 'rating', desc: true }, { label: 'Name', field: 'title' }, { label: 'Entry fee', field: 'fee' }],
+  items: [
+    { id: 'gyeongbokgung', title: 'Gyeongbokgung Palace', subtitle: 'Jongno · 161 Sajik-ro', lat: 37.5796, lon: 126.977, group: 'palace', pin: 'Gyeongbokgung', district: 'Jongno', fee: 3000, rating: 4.7, closed: 'Tuesday', photoCount: 2,
+      photos: [{ src: art('Gate'), cap: 'Main gate (example picture)' }, { src: art('Throne hall', '#f3ece6'), cap: 'Throne hall (example picture)' }],
+      card: { price: '₩3,000', meta: 'Jongno · closed Tuesdays', accent: '★ 4.7', accentTone: 'success' },
+      headline: '₩3,000', headlineSub: 'adults, example price',
+      info: [{ label: 'Hours', value: '09:00–18:00 (example)' }, { label: 'Closed', value: 'Tuesdays' }, { label: 'Rating', value: '4.7 (example)', badge: 'Top', tone: 'success' }],
+      note: 'Every value here is an example. Pins, cards and this panel all come from the item in the data.', links: [{ label: 'OpenStreetMap', href: osm(37.5796, 126.977) }], jump: 'Data' },
+    { id: 'changdeokgung', title: 'Changdeokgung Palace', subtitle: 'Jongno · 99 Yulgok-ro', lat: 37.5794, lon: 126.991, group: 'palace', pin: 'Changdeokgung', district: 'Jongno', fee: 3000, rating: 4.6, closed: 'Monday', photoCount: 1,
+      photos: [{ src: art('Garden', '#e8eee9', '#c8d4ca'), cap: 'Garden (example picture)' }],
+      card: { price: '₩3,000', meta: 'Jongno · closed Mondays', accent: '★ 4.6', accentTone: 'success' },
+      info: [{ label: 'Hours', value: '09:00–18:00 (example)' }, { label: 'Closed', value: 'Mondays' }], links: [{ label: 'OpenStreetMap', href: osm(37.5794, 126.991) }] },
+    { id: 'bukchon', title: 'Bukchon Hanok Village', subtitle: 'Jongno · Gyedong-gil', lat: 37.5826, lon: 126.9831, group: 'walk', pin: 'Bukchon', district: 'Jongno', fee: 0, rating: 4.4, closed: 'none', photoCount: 2,
+      photos: [{ src: art('Alley', '#eceef4'), cap: 'Alley (example picture)' }, { src: art('Rooftops', '#f3ece6', '#d9c9bd'), cap: 'Rooftops (example picture)' }],
+      card: { price: 'Free', meta: 'Jongno · quiet hours apply', accent: '★ 4.4', accentTone: 'success' },
+      info: [{ label: 'Entry', value: 'Free' }, { label: 'Note', value: 'Residents live here; quiet hours apply (example)' }] },
+    { id: 'insadong', title: 'Insadong', subtitle: 'Jongno · Insadong-gil', lat: 37.574, lon: 126.985, group: 'walk', pin: 'Insadong', district: 'Jongno', fee: 0, rating: 4.2, closed: 'none', photoCount: 0,
+      card: { price: 'Free', meta: 'Jongno · shops and tea houses', accent: '★ 4.2', accentTone: 'success' },
+      info: [{ label: 'Entry', value: 'Free' }] },
+    { id: 'gwangjang', title: 'Gwangjang Market', subtitle: 'Jongno · 88 Changgyeonggung-ro', lat: 37.5701, lon: 126.9996, group: 'market', pin: 'Gwangjang', district: 'Jongno', fee: 0, rating: 4.5, closed: 'Sunday', photoCount: 1,
+      photos: [{ src: art('Food stalls', '#fff5df', '#e7d09a'), cap: 'Food stalls (example picture)' }],
+      card: { price: 'Free', meta: 'Jongno · food stalls', accent: '★ 4.5', accentTone: 'success', badge: 'Lunch', badgeTone: 'warning' },
+      info: [{ label: 'Hours', value: '09:00–23:00 (example)' }, { label: 'Try', value: 'Mung bean pancakes (example)' }] },
+    { id: 'namdaemun', title: 'Namdaemun Market', subtitle: 'Jung · 21 Namdaemunsijang 4-gil', lat: 37.559, lon: 126.9779, group: 'market', pin: 'Namdaemun', district: 'Jung', fee: 0, rating: 4.1, closed: 'Sunday', photoCount: 0,
+      card: { price: 'Free', meta: 'Jung · open early', accent: '★ 4.1', accentTone: 'success' },
+      info: [{ label: 'Hours', value: '06:00–17:00 (example)' }] },
+    { id: 'namsan', title: 'N Seoul Tower', subtitle: 'Yongsan · 105 Namsangongwon-gil', lat: 37.5512, lon: 126.9882, group: 'walk', pin: 'N Seoul Tower', district: 'Yongsan', fee: 21000, rating: 4.5, closed: 'none', photoCount: 1,
+      photos: [{ src: art('Night view', '#3c4038', '#2f322c'), cap: 'Night view (example picture)' }],
+      card: { price: '₩21,000', meta: 'Yongsan · observatory', accent: '★ 4.5', accentTone: 'success' },
+      info: [{ label: 'Observatory', value: '₩21,000 (example)' }] },
+    { id: 'cheonggyecheon', title: 'Cheonggyecheon Stream', subtitle: 'Jung · from Cheonggye Plaza', lat: 37.569, lon: 126.9784, group: 'walk', pin: 'Cheonggyecheon', district: 'Jung', fee: 0, rating: 4.3, closed: 'none', photoCount: 0,
+      card: { price: 'Free', meta: 'Jung · walk along the water', accent: '★ 4.3', accentTone: 'success' } },
+  ],
+}
+
+export const listings = {
+  id: 'guide-listings',
+  title: 'Listings',
+  legend: [{ id: 'pick', label: 'Shortlisted', tone: 'accent' }, { id: 'more', label: 'Also seen', tone: 'info' }],
+  highlight: 'pick',
+  mutedLabel: 'Viewing day passed',
+  legendNote: 'Tag = size · asking price · estimate and how much lower. Example values.',
+  countLabel: 'Listings',
+  unit: 'listings',
+  countBy: { field: 'kind', labels: { flat: 'Flats', house: 'Houses' } },
+  cluster: { field: 'price', pick: 'min', format: 'won', prefix: 'from ' },
+  dday: { field: 'viewing', past: 'Passed' },
+  filters: [
+    { id: 'kind', label: 'Kind', field: 'kind', options: [{ value: 'flat', label: 'Flat' }, { value: 'house', label: 'House' }] },
+    { id: 'price', label: 'Price', field: 'price', options: [{ label: 'Under ₩300M', max: 3e8 }, { label: '₩300M–₩500M', min: 3e8, max: 5e8 }, { label: '₩500M or more', min: 5e8 }] },
+    { id: 'size', label: 'Size', field: 'size', options: [{ label: 'Under 40㎡', max: 40 }, { label: '40–60㎡', min: 40, max: 60 }, { label: '60㎡ or more', min: 60 }] },
+    { id: 'rooms', label: 'Rooms', field: 'rooms', options: [{ label: '1 room', value: 1 }, { label: '2 rooms', value: 2 }, { label: '3 or more', min: 3 }, { label: 'Not known', missing: true }] },
+    { id: 'viewing', label: 'Viewing', field: 'viewing', days: true, options: [{ label: 'Within 30 days', chip: 'Viewing in 30 days', min: 0, max: 31 }, { label: 'Later', min: 31 }, { label: 'Passed', max: 0 }] },
+  ],
+  sorts: [{ label: 'Viewing day', field: 'viewing' }, { label: 'Lowest price', field: 'price' }, { label: 'Most below estimate', field: 'below', desc: true }, { label: 'Largest', field: 'size', desc: true }],
+  items: [
+    { id: 'a', title: 'Example flat A, 3rd floor', subtitle: 'Yeonhui-dong (example)', lat: 37.5671, lon: 126.9302, group: 'pick', kind: 'flat', price: 420000000, estimate: 510000000, below: 18, size: 59, rooms: 3, viewing: '2027-02-02',
+      pin: { tab: '59㎡', main: '₩420M', sub: 'est. ₩510M', badge: '18%↓', subTone: 'success', badgeTone: 'danger' },
+      card: { price: '₩420M', meta: '59㎡ · 3 rooms · 3rd floor', accent: 'est. ₩510M', accentTone: 'success', accentBadge: '18%↓', badge: 'Lift', badgeTone: 'info' },
+      photos: [{ src: art('Living room', '#eceef4'), cap: 'Living room (example picture)' }, { src: art('Kitchen', '#e8eee9', '#c8d4ca'), cap: 'Kitchen (example picture)' }],
+      headline: '₩420,000,000', headlineSub: 'asking price, example',
+      info: [{ label: 'Size', value: '59㎡, 3 rooms, 1 bathroom' }, { label: 'Estimate', value: '₩510M from two sales nearby (example)' }, { label: 'Risk', value: 'Nothing found (example)', badge: 'Low', tone: 'success' }, { label: 'Agent', value: 'Example office', tel: '02-0000-0000' }] },
+    { id: 'b', title: 'Example flat B, 5th floor', subtitle: 'Yeonhui-dong (example)', lat: 37.5652, lon: 126.9335, group: 'more', kind: 'flat', price: 280000000, estimate: 300000000, below: 7, size: 36, rooms: 2, viewing: '2027-03-10',
+      pin: { tab: '36㎡', main: '₩280M', sub: 'est. ₩300M', badge: '7%↓', subTone: 'success', badgeTone: 'danger' },
+      card: { price: '₩280M', meta: '36㎡ · 2 rooms', accent: 'est. ₩300M', accentTone: 'success', accentBadge: '7%↓' },
+      info: [{ label: 'Size', value: '36㎡, 2 rooms' }, { label: 'Risk', value: 'Tenant to move out (example)', badge: 'Medium', tone: 'warning' }] },
+    { id: 'c', title: 'Example house C', subtitle: 'Yeonnam-dong (example)', lat: 37.5622, lon: 126.9245, group: 'more', kind: 'house', price: 690000000, estimate: 720000000, below: 4, size: 84, viewing: '2027-01-27',
+      pin: { tab: '84㎡', main: '₩690M', sub: 'est. ₩720M', badge: '4%↓', subTone: 'success', badgeTone: 'danger' },
+      card: { price: '₩690M', meta: '84㎡ · rooms not listed', accent: 'est. ₩720M', accentTone: 'success', accentBadge: '4%↓' },
+      info: [{ label: 'Size', value: '84㎡' }] },
+    { id: 'd', title: 'Example flat D, 2nd floor', subtitle: 'Changcheon-dong (example)', lat: 37.5594, lon: 126.9372, group: 'pick', kind: 'flat', price: 330000000, estimate: 410000000, below: 20, size: 45, rooms: 2, viewing: '2027-01-20',
+      pin: { tab: '45㎡', main: '₩330M', sub: 'est. ₩410M', badge: '20%↓', subTone: 'success', badgeTone: 'danger' },
+      card: { price: '₩330M', meta: '45㎡ · 2 rooms · 2nd floor', accent: 'est. ₩410M', accentTone: 'success', accentBadge: '20%↓' },
+      info: [{ label: 'Size', value: '45㎡, 2 rooms' }] },
+    { id: 'e', title: 'Example flat E, 4th floor', subtitle: 'Yeonhui-dong (example)', lat: 37.5688, lon: 126.9281, group: 'more', kind: 'flat', price: 390000000, estimate: 420000000, below: 7, size: 52, rooms: 3, viewing: '2026-11-30',
+      pin: { tab: '52㎡', main: '₩390M', sub: 'est. ₩420M', badge: '7%↓', subTone: 'success', badgeTone: 'danger' },
+      card: { price: '₩390M', meta: '52㎡ · 3 rooms', accent: 'est. ₩420M', accentTone: 'success', accentBadge: '7%↓' },
+      info: [{ label: 'Size', value: '52㎡, 3 rooms' }] },
+  ],
+}
+
+# Maps
+
+`<PlaceMap>` puts places on a map — listings, restaurants, a trip. Each place is a pin, or a price tag;
+pins that would overlap merge into a numbered bubble that zooms in when clicked. Chips above the map
+filter the pins and the card list together, the list sorts, and a pin or a card opens a full-screen
+view with the place's photos and details. The page supplies everything as data, so the same component
+serves any kind of place. Every value on this page is an example.
+
+<Updated at="2026-12-18 · PlaceMap" />
+
+## Pins with labels
+
+<PlaceMap data={trip} />
+
+## Price tags, dates and a highlighted group
+
+A pin given as `{ tab, main, sub, badge }` becomes a tag: the size on the tab, the asking price, then
+the estimate and how much lower. `dday` reads a date field: cards count down to it, and a place whose
+date has passed turns grey and goes to the end of the list.
+
+<PlaceMap data={listings} height={460} />
+
+## Data
+
+Pass one object as `data` (or the same keys as props). For a map built by a script, write the JSON
+next to the page and import it — saving the file refreshes open pages, like the document itself:
+
+```mdx
+import listings from '../src/listings.json'
+
+<PlaceMap data={listings} />
+```
+
+| Key | What it does |
+|---|---|
+| `items` | The places — see the next table. |
+| `legend` | `[{ id, label, tone }]` (or `color` instead of `tone`). An item's `group` picks one; tones are `accent`, `info`, `success`, `warning`, `danger`, `muted`, `neutral`. |
+| `filters` | The chips — see "Filters" below. |
+| `sorts` | `[{ label, field, desc }]` for the list's sort menu; the first is the default (`defaultSort` names another). |
+| `search` | `{ placeholder, fields }` for the search box (title and subtitle by default); `false` hides it. |
+| `title` | The map's name, for the full-screen view and for screen readers. |
+| `locale` | `'en'` (default) or `'ko'` — the component's own words. |
+| `countLabel`, `unit`, `countBy` | The count under the map: its label, the unit, and a split by a field, `{ field, labels }`. |
+| `cluster` | Adds a value to the numbered bubbles: `{ field, pick, format, prefix, suffix }` with `pick` `'min'` or `'max'` and `format` `'won'`, `'number'` or `'compact'`. |
+| `highlight` | A legend id; a bubble holding one of its places gets a ring in its colour. |
+| `dday` | `{ field, past, today }` — a date field (`YYYY-MM-DD` or `YYYYMMDD`, `date` by default) counted from today. |
+| `mutedLabel`, `legendNote`, `hint`, `updated` | Words for the legend and the line under the list (`hint: false` drops the line). |
+| `height`, `center`, `zoom` | The map's height in px (520 by default) and a fixed starting view instead of fitting every place. |
+| `tiles` | `{ url, attribution, maxZoom }` for another tile server. |
+| `id` | Keeps the remembered filters of two maps on one page apart. |
+
+| Item field | What it does |
+|---|---|
+| `id`, `lat`, `lon` | Identity and position. A place without a position is listed but not pinned. |
+| `title`, `subtitle` | Its name and a second line, such as an address. |
+| `group` | A legend id, which gives the colour. |
+| `pin` | A short label, or a tag `{ tab, main, sub, badge, subTone, badgeTone }`. |
+| `card` | The list card: `{ price, meta, accent, accentBadge, accentTone, badge, badgeTone, note }`. |
+| `photos` | `[{ src, cap }]` or plain URLs. |
+| `headline`, `headlineSub`, `info`, `note` | The full-screen panel: a large line, rows `[{ label, value, badge, tone, href, tel, telText }]`, and a paragraph. |
+| `links`, `jump` | Buttons: links out, and a jump to a heading on this page whose text contains `jump` (or `#id`). |
+| `tags`, `muted` | Labels beside the back button (`'…'` or `{ text, tone }`; tone `group` takes the place's colour), and greying a place out. |
+| Any other field | Something to filter or sort by. |
+
+## Filters
+
+A filter is one chip. Its options say what matches; picking several options in one chip keeps places
+matching any of them (`match: 'all'` — all of them), and chips together keep places matching every chip.
+Each option shows how many places it would leave, and the full-screen view has the same chips.
+
+| Option | Matches |
+|---|---|
+| `{ value }` | The field equals it, or holds it when the field is a list. |
+| `{ values: [...] }` | Any of them. |
+| `{ min, max }` | `min ≤ value < max`; either end may be left out. With `days: true` on the filter, a date counts as days from today. |
+| `{ missing: true }` | No value. |
+| `{ field }` | Another field than the filter's, for a chip of mixed conditions. |
+| no `options` | One option per value found in the field, most common first; `labels` renames them. |
+
+A filter also takes `id`, `label`, `field`, `help`, `single` (one option at a time) and `hideEmpty`; an
+option takes `label`, `chip` (a shorter text for the chip) and `sub`. In JSX, `test: (place) => …` can
+replace the matching rules.
+
+## Keys
+
+Enter on a focused pin or card opens it. In the full-screen view, ← and → step through the photos and
+Esc closes, in turn, a zoomed photo, an open filter panel, and the view itself. Filters and the sort are
+remembered in the browser tab.
+
+## The map
+
+The map is OpenStreetMap, drawn with Leaflet 1.9.4, which ships with moa — shared links show the map
+with nothing to set up. OpenStreetMap's public tiles are for light use and need their attribution,
+which stays in the corner; a busy hub can pass its own `tiles`.

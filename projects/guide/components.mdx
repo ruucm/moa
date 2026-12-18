@@ -148,6 +148,24 @@ What to say on this slide.
 </Deck>
 ```
 
+## PlaceMap — Places on a Map
+
+`<PlaceMap>` puts places on an OpenStreetMap map — listings, restaurants, a trip — with pins or price
+tags, filter chips, a sorted card list and a full-screen view with each place's photos. See
+[Maps](/p/guide/maps) for the data it takes and live examples.
+
+```mdx
+<PlaceMap data={{
+  title: 'Lunch near the office',
+  legend: [{ id: 'noodles', label: 'Noodles', tone: 'accent' }, { id: 'rice', label: 'Rice', tone: 'info' }],
+  filters: [{ label: 'Kind', field: 'group' }],
+  items: [
+    { id: 'a', title: 'Noodle bar', lat: 37.5665, lon: 126.978, group: 'noodles', pin: 'Noodle bar',
+      photos: ['/my-project/noodles.jpg'], info: [{ label: 'Price', value: '₩9,000' }] },
+  ],
+}} />
+```
+
 ## Images in Markdown
 
 `![caption](/my-project/still-01.png)` is click-to-zoom too — the alt text becomes the viewer

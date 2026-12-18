@@ -1,6 +1,6 @@
 ---
 name: moa-add-page
-description: Write a new MDX report page into a project on the local MOA hub (default port 5001) — front-matter exports, sidebar group/order, the built-in shared components (Stats, DataTable, Checks, Issues, Timeline, Progress, Callout, Badge, Lessons, Rules, MediaGrid) and slide decks (Deck, Slide), media placement, and mobile-safe layout. Use when asked to add a page/report/doc to moa or the hub (모아에 문서·리포트·페이지 추가), to make slides or a presentation in moa (슬라이드·발표 자료), to write up results as an mdx report, or to update an existing hub document.
+description: Write a new MDX report page into a project on the local MOA hub (default port 5001) — front-matter exports, sidebar group/order, the built-in shared components (Stats, DataTable, Checks, Issues, Timeline, Progress, Callout, Badge, Lessons, Rules, MediaGrid), slide decks (Deck, Slide) and maps of places (PlaceMap), media placement, and mobile-safe layout. Use when asked to add a page/report/doc to moa or the hub (모아에 문서·리포트·페이지 추가), to make slides or a presentation in moa (슬라이드·발표 자료), to put places on a map — listings, restaurants, a trip (지도·매물 지도·맛집 지도·여행 지도), to write up results as an mdx report, or to update an existing hub document.
 ---
 
 # Add a document (.mdx) to the MOA hub
@@ -112,6 +112,32 @@ Steps for the exercise.
 - The canvas is a fixed 960 × 540 page: keep a slide to a title, a short body and one grid or picture.
   Leave out `cols` on `SlideGrid` and it picks the column count that makes the pictures largest
 - Full reference and keys: `projects/guide/slides.mdx` (`/p/guide/slides`)
+
+### Maps (`PlaceMap`)
+
+When asked for a map of places — listings, restaurants, a trip — give `<PlaceMap>` the places as data; there is no
+map library or key to set up:
+
+```mdx
+<PlaceMap data={{
+  title: 'Lunch near the office',
+  locale: 'ko',
+  legend: [{ id: 'noodles', label: 'Noodles', tone: 'accent' }, { id: 'rice', label: 'Rice', tone: 'info' }],
+  filters: [{ label: 'Kind', field: 'group' }, { label: 'Price', field: 'price', options: [{ label: 'Under ₩10,000', max: 10000 }, { label: '₩10,000+', min: 10000 }] }],
+  sorts: [{ label: 'Cheapest', field: 'price' }, { label: 'Best rated', field: 'rating', desc: true }],
+  items: [
+    { id: 'a', title: 'Noodle bar', lat: 37.5665, lon: 126.978, group: 'noodles', pin: 'Noodle bar', price: 9000, rating: 4.6,
+      photos: ['/<slug>/noodles.jpg'], info: [{ label: 'Price', value: '₩9,000' }], links: [{ label: 'Map', href: 'https://www.openstreetmap.org/' }] },
+  ],
+}} />
+```
+
+- `locale: 'ko'` puts the component's own words in Korean (English by default)
+- A pin is a label (`pin: 'Name'`) or a price tag (`pin: { tab, main, sub, badge }`); crowded pins merge into numbered bubbles
+- Filters are chips over the map and the list (options match by `value`, `values`, `min`/`max`, `missing`; `days: true`
+  counts a date from today). A pin or a card opens a full-screen view with the place's photos, `info` rows, `note` and `links`
+- For a big map, write the data as JSON next to the page (`../src/places.json`) and `import` it
+- Full reference and live examples: `projects/guide/maps.mdx` (`/p/guide/maps`)
 Markdown tables (GFM) work too, and tables are automatically wrapped in a horizontal scroll box.
 
 ## Project-local components
