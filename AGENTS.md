@@ -401,7 +401,9 @@ Implementation: `components/shared.jsx` · usage with live examples:
   card in the page, **Present** shows them full screen (keys: → · N notes · O overview · T timer · F ·
   Esc). A slide is a fixed 960 px canvas scaled as one piece, so it looks the same as a card and on a
   projector; Markdown and the components above work inside it. Saving the file updates an open
-  presentation in place — same slide, running timers kept. Layouts, props and keys:
+  presentation in place — same slide, running timers kept. On a phone a tap on a slide opens it full
+  screen, laid sideways to fill a phone held upright (the rotate button stands it up); taps on the sides
+  and swipes turn the pages, a tap in the middle shows the controls. Layouts, props and keys:
   `projects/guide/slides.mdx` (`/p/guide/slides`) · implementation `components/report/deck.jsx`.
 
 - **Maps** — `<PlaceMap data={…} />` puts places on an OpenStreetMap map — listings, restaurants, a

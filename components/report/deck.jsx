@@ -16,6 +16,11 @@ const LAYOUTS = new Set(['default', 'split', 'cover', 'section', 'statement'])
 const BACKDROP_LAYOUTS = new Set(['cover', 'section', 'statement'])
 const TONES = new Set(['accent', 'success', 'warning', 'danger', 'info', 'muted'])
 const NOTES_KEY = 'hub.deck.notes'
+const TURN_KEY = 'hub.deck.turn'
+// A phone or tablet, by its main pointer. A touch laptop with a mouse is not one.
+const TOUCH = '(hover: none) and (pointer: coarse)'
+// A phone held upright: a slide at the screen's width is too small to read, so it lies sideways.
+const PHONE_UPRIGHT = '(orientation: portrait) and (max-width: 599px)'
 // Anything that handles its own clicks and keys; the presenter leaves these alone.
 const INTERACTIVE = 'a, button, input, textarea, select, summary, label, video, [role="checkbox"], [data-presenter-chrome]'
 
@@ -78,6 +83,21 @@ function useFit(ref, ratio, measure, deps) {
   }, [ratio, fit?.w, fit?.cols, ...deps])
   return fit
 }
+
+function useMedia(query) {
+  const [match, setMatch] = useState(() => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(query).matches)
+  useEffect(() => {
+    if (!window.matchMedia) return
+    const list = window.matchMedia(query)
+    const update = () => setMatch(list.matches)
+    update()
+    list.addEventListener('change', update)
+    return () => list.removeEventListener('change', update)
+  }, [query])
+  return match
+}
+const fullscreenAvailable = () => typeof document !== 'undefined' && !!document.fullscreenEnabled && !!document.documentElement.requestFullscreen
+const touchKind = (type) => type === 'touch' || type === 'pen'
 
 // ---------------------------------------------------------------- state that outlives a remount
 // Saving a document remounts its whole tree. A talk in progress — the slide on screen, open notes,
@@ -174,7 +194,7 @@ function SlideFace({ entry, total, present = false }) {
   const headTop = !!(props.kicker || (props.tag && !cornerTag) || (minutes > 0 && layout !== 'split'))
   const media = { src: props.image, video: props.video, fit: props.fit, position: props.position, ratio: props.ratio, cap: props.cap, alt: props.alt, eager: present }
   return <SlideContext.Provider value={{ anchor, number, eager: present }}>
-    <div className={cx(styles.frame, present && styles.framePresent)}>
+    <div className={cx(styles.frame, present && styles.framePresent)} data-slide-frame="">
       <div className={cx(styles.canvas, styles[`layout_${layout}`], backdrop && styles.onImage)}
         style={layout === 'split' ? { '--split-text': `${textShare || 5}fr`, '--split-media': `${mediaShare || 7}fr` } : undefined}>
         {backdrop && <SlideBackdrop src={props.image} video={props.video} eager={present} />}
@@ -405,7 +425,18 @@ function readNotesPreference() {
 
 function SlideCard({ entry, total, showNotes, onPresent }) {
   const label = labelOf(entry.props.title)
-  return <div id={entry.anchor} className={styles.card} role="group" aria-roledescription="slide" aria-label={`${entry.number} of ${total}${label ? `: ${label}` : ''}`}>
+  // On a phone or tablet a tap on the slide opens it full screen, as a tap on a picture opens the
+  // image viewer. Links, buttons, videos and zoomable pictures in the slide keep their own taps.
+  const pointerType = useRef('mouse')
+  const openOnTap = (event) => {
+    if (!touchKind(pointerType.current)) return
+    const target = event.target instanceof Element ? event.target : null
+    if (!target?.closest('[data-slide-frame]') || target.closest(INTERACTIVE) || target.closest('img[data-zoomable]')) return
+    if (window.getSelection()?.toString()) return
+    onPresent()
+  }
+  return <div id={entry.anchor} className={styles.card} role="group" aria-roledescription="slide" aria-label={`${entry.number} of ${total}${label ? `: ${label}` : ''}`}
+    onPointerDown={(event) => { pointerType.current = event.pointerType }} onClick={openOnTap}>
     <SlideFace entry={entry} total={total} />
     <div className={styles.caption}>
       <a className={styles.number} href={`#${encodeURIComponent(entry.anchor)}`} aria-label={`Link to slide ${entry.number}`}>{entry.number}</a>
@@ -561,6 +592,18 @@ function Presenter({ slides, index, go, onExit, title, run, vars }) {
   const [typed, setTyped] = useState('')
   const [idle, setIdle] = useState(false)
   const [fullscreen, setFullscreen] = useState(() => !!document.fullscreenElement)
+  const lastPointer = useRef('mouse')
+  // Phones and tablets: taps on the sides turn pages and a tap in the middle shows the controls, which
+  // otherwise only come back with a mouse moving. On a phone held upright the slides lie sideways to
+  // fill the screen; the rotate button stands them up again (remembered in the browser).
+  const touch = useMedia(TOUCH)
+  const phoneUpright = useMedia(PHONE_UPRIGHT)
+  const [turnSideways, setTurnSideways] = useState(() => { try { return localStorage.getItem(TURN_KEY) !== 'upright' } catch { return true } })
+  const sideways = touch && phoneUpright && turnSideways
+  const sidewaysRef = useRef(sideways)
+  sidewaysRef.current = sideways
+  const [hint, setHint] = useState(touch)
+  const canFullscreen = fullscreenAvailable()
 
   // The presenter is a layer over the window, not a native modal: entering full screen puts the page
   // itself in the browser's top layer, above a modal opened a moment earlier. The page behind is
@@ -591,6 +634,19 @@ function Presenter({ slides, index, go, onExit, title, run, vars }) {
     return () => { root.style.overflow = overflow }
   }, [])
 
+  // Chrome takes a quick swipe for a fling and drops the click of the tap that follows. Nothing on the
+  // stage scrolls, so its finger moves are the presenter's own: taken here, no fling starts and every
+  // tap lands. A video's own controls keep their drags.
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage) return
+    const onTouchMove = (event) => {
+      if (event.cancelable && !(event.target instanceof Element && event.target.closest('video, input, textarea, select'))) event.preventDefault()
+    }
+    stage.addEventListener('touchmove', onTouchMove, { passive: false })
+    return () => stage.removeEventListener('touchmove', onTouchMove)
+  }, [])
+
   useEffect(() => {
     const onChange = () => {
       setFullscreen(!!document.fullscreenElement)
@@ -611,9 +667,20 @@ function Presenter({ slides, index, go, onExit, title, run, vars }) {
   const wake = useCallback(() => {
     setIdle(false)
     clearTimeout(idleTimer.current)
-    idleTimer.current = setTimeout(() => setIdle(true), 2600)
+    idleTimer.current = setTimeout(() => setIdle(true), touchKind(lastPointer.current) || window.matchMedia?.(TOUCH).matches ? 4000 : 2600)
   }, [])
   useEffect(() => { wake(); return () => clearTimeout(idleTimer.current) }, [wake])
+  useEffect(() => { if (idle) setHint(false) }, [idle])
+  // A finger sliding over the slide is a swipe, not a mouse looking for the controls.
+  const onPointerMove = (event) => { if (event.pointerType !== 'touch') wake() }
+  const toggleChrome = () => {
+    if (idle) wake()
+    else { clearTimeout(idleTimer.current); setIdle(true) }
+  }
+  const toggleTurn = () => setTurnSideways((on) => {
+    try { localStorage.setItem(TURN_KEY, on ? 'upright' : 'sideways') } catch {}
+    return !on
+  })
 
   const toggleNotes = () => setNotes((open) => { run.notes = !open; return !open })
   const togglePanel = (name) => setPanel((open) => open === name ? null : name)
@@ -665,10 +732,24 @@ function Presenter({ slides, index, go, onExit, title, run, vars }) {
   }
   keyHandler.current = onKeyDown
 
-  const stepByClick = (event) => {
-    if (window.getSelection()?.toString()) return
+  // Where a pointer is along the slide's width, 0 at its left edge and 1 at its right — on a sideways
+  // slide that runs down the screen.
+  const alongSlide = (event) => {
     const box = stageRef.current.getBoundingClientRect()
-    go(event.clientX < box.left + box.width * 0.25 ? index - 1 : index + 1)
+    return sidewaysRef.current ? (event.clientY - box.top) / box.height : (event.clientX - box.left) / box.width
+  }
+  const stepByClick = (event) => {
+    const touched = touchKind(lastPointer.current)
+    // A mouse that dragged to select text is not asking for the next page. A finger never selects here.
+    if (!touched && window.getSelection()?.toString()) return
+    const at = alongSlide(event)
+    if (touched) {
+      if (at < 0.3) go(index - 1)
+      else if (at > 0.7) go(index + 1)
+      else toggleChrome()
+      return
+    }
+    go(at < 0.25 ? index - 1 : index + 1)
   }
   // Pictures in a slide open the image viewer in the document; while presenting a click turns the page.
   const onClickCapture = (event) => {
@@ -682,15 +763,24 @@ function Presenter({ slides, index, go, onExit, title, run, vars }) {
     if (!(event.target instanceof Element) || event.target.closest(INTERACTIVE)) return
     stepByClick(event)
   }
-  const onPointerDown = (event) => { pointer.current = event.pointerType === 'mouse' ? null : { x: event.clientX, y: event.clientY } }
+  const onPointerDown = (event) => {
+    lastPointer.current = event.pointerType
+    // A swipe that ended without a click (the finger moved too far for one) must not swallow the next tap.
+    swiped.current = false
+    pointer.current = event.pointerType === 'mouse' ? null : { x: event.clientX, y: event.clientY }
+  }
   const onPointerUp = (event) => {
     const start = pointer.current
     pointer.current = null
     if (!start) return
     const dx = event.clientX - start.x
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(event.clientY - start.y) * 1.5) {
+    const dy = event.clientY - start.y
+    // Along the slide's width: across the screen, or down it when the slide lies sideways.
+    const along = sidewaysRef.current ? dy : dx
+    const across = sidewaysRef.current ? dx : dy
+    if (Math.abs(along) > 48 && Math.abs(along) > Math.abs(across) * 1.5) {
       swiped.current = true
-      go(index + (dx < 0 ? 1 : -1))
+      go(index + (along < 0 ? 1 : -1))
     }
   }
   // After a pointer click on a control, return focus to the stage so Space and Enter keep turning pages.
@@ -703,7 +793,8 @@ function Presenter({ slides, index, go, onExit, title, run, vars }) {
   const label = labelOf(current.props.title)
   return createPortal(
     <div ref={layerRef} className={cx(styles.presenter, idle && !panel && styles.presenterIdle)} style={vars}
-      role="dialog" aria-modal="true" aria-label={`Presentation${title ? `: ${labelOf(title)}` : ''}`} onPointerMove={wake}>
+      role="dialog" aria-modal="true" aria-label={`Presentation${title ? `: ${labelOf(title)}` : ''}`} onPointerMove={onPointerMove}>
+      <div className={cx(styles.turn, sideways && styles.sideways)} data-sideways={sideways ? '' : undefined}>
       <div ref={stageRef} className={styles.stage} tabIndex={-1}
         onClickCapture={onClickCapture} onClick={onClick} onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
         <div className={styles.stageFrame} data-current-slide="" role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${total}${label ? `: ${label}` : ''}`}>
@@ -720,11 +811,13 @@ function Presenter({ slides, index, go, onExit, title, run, vars }) {
           <span className={styles.controlDivider} aria-hidden="true" />
           <button type="button" className={styles.control} onClick={control(toggleNotes)} aria-pressed={notes} aria-label="Speaker notes (N)" title="Speaker notes (N)"><Icon name="notes" size={18} /></button>
           <button type="button" className={styles.control} onClick={control(() => togglePanel('overview'))} aria-pressed={panel === 'overview'} aria-label="All slides (O)" title="All slides (O)"><Icon name="grid" size={18} /></button>
-          <button type="button" className={styles.control} onClick={control(toggleFullscreen)} aria-label={fullscreen ? 'Exit full screen (F)' : 'Full screen (F)'} title={fullscreen ? 'Exit full screen (F)' : 'Full screen (F)'}><Icon name={fullscreen ? 'minimize' : 'maximize'} size={18} /></button>
-          <button type="button" className={styles.control} onClick={control(() => togglePanel('help'))} aria-pressed={panel === 'help'} aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)"><Icon name="keyboard" size={18} /></button>
+          {touch && phoneUpright && <button type="button" className={styles.control} onClick={control(toggleTurn)} aria-pressed={sideways} aria-label="Turn the slide sideways" title="Turn the slide sideways"><Icon name="rotate" size={18} /></button>}
+          {canFullscreen && <button type="button" className={cx(styles.control, styles.wideOnly)} onClick={control(toggleFullscreen)} aria-label={fullscreen ? 'Exit full screen (F)' : 'Full screen (F)'} title={fullscreen ? 'Exit full screen (F)' : 'Full screen (F)'}><Icon name={fullscreen ? 'minimize' : 'maximize'} size={18} /></button>}
+          <button type="button" className={cx(styles.control, styles.keysOnly)} onClick={control(() => togglePanel('help'))} aria-pressed={panel === 'help'} aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)"><Icon name="keyboard" size={18} /></button>
           <button type="button" className={styles.control} onClick={onExit} aria-label="End presentation (Esc)" title="End presentation (Esc)"><Icon name="x" size={18} /></button>
         </div>
         {typed && <div className={styles.goto} data-presenter-chrome="">Go to {typed} ↵</div>}
+        {hint && !typed && <div className={styles.touchHint} aria-hidden="true">{sideways ? 'Turn your phone sideways · ' : ''}Swipe or tap the sides to turn pages · tap the middle for the controls</div>}
       </div>
       {notes && <aside className={styles.notesPanel} aria-label="Speaker notes" data-presenter-chrome="">
         <div className={styles.notesHead}>
@@ -741,6 +834,7 @@ function Presenter({ slides, index, go, onExit, title, run, vars }) {
       </div>}
       {blank && <div className={styles.blank} onClick={() => setBlank(false)} aria-hidden="true" />}
       <div className={styles.srOnly} aria-live="polite">{`Slide ${index + 1} of ${total}${label ? `: ${label}` : ''}`}</div>
+      </div>
     </div>,
     document.body,
   )

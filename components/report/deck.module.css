@@ -216,7 +216,12 @@
 
 /* ---------------------------------------------------------------- presenting */
 /* Above any layer a report adds; the page behind is inert while this is open. */
-.presenter { position: fixed; inset: 0; z-index: 2147483000; display: grid; grid-template-rows: minmax(0, 1fr) auto; width: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: contain; background: #0b0c0a; color: #fff; }
+.presenter { position: fixed; inset: 0; z-index: 2147483000; width: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: contain; container-type: size; background: #0b0c0a; color: #fff; }
+/* Everything on screen turns as one piece. A phone held upright lays it sideways (rotated a quarter
+   turn clockwise) so the slide fills the screen; turned sideways, the phone shows it upright. The
+   container queries below measure .turn, so the controls size to the long side then. */
+.turn { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; container-type: size; }
+.sideways { inset: auto; top: 0; left: 100cqw; width: 100cqh; height: 100cqw; transform: rotate(90deg); transform-origin: 0 0; }
 .presenterIdle { cursor: none; }
 .stage { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; container-type: size; outline: none; touch-action: none; }
 .stageFrame { width: min(100cqw, calc(100cqh * var(--slide-aspect))); }
@@ -232,7 +237,7 @@
 .counter { min-width: 4.75rem; padding: 0 var(--space-2); color: rgb(255 255 255 / 84%); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); text-align: center; font-variant-numeric: tabular-nums; }
 .controlDivider { width: 1px; height: 20px; margin: 0 var(--space-1); background: rgb(255 255 255 / 16%); }
 .goto { position: absolute; top: 20px; left: 50%; z-index: 3; padding: var(--space-2) var(--space-4); border-radius: var(--radius-full); background: rgb(22 23 21 / 92%); color: #fff; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; translate: -50% 0; }
-.notesPanel { max-height: 36dvh; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-5) var(--space-8) var(--space-6); border-top: 1px solid rgb(255 255 255 / 12%); background: #161714; color: rgb(255 255 255 / 88%); font-size: var(--font-size-lg); line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
+.notesPanel { max-height: 36cqh; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-5) var(--space-8) var(--space-6); border-top: 1px solid rgb(255 255 255 / 12%); background: #161714; color: rgb(255 255 255 / 88%); font-size: var(--font-size-lg); line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
 .notesHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); color: rgb(255 255 255 / 62%); font-size: var(--font-size-xs); line-height: 1.5; }
 .notesHead strong { color: #fff; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
 .notesCount { font-variant-numeric: tabular-nums; }
@@ -261,13 +266,34 @@
 .help td:first-child { width: 44%; padding-right: var(--space-4); white-space: nowrap; }
 .help kbd { color: #fff; font-family: var(--font-sans); font-size: var(--font-size-xs); font-weight: 650; }
 .blank { position: absolute; inset: 0; z-index: 6; background: #000; cursor: none; }
+.touchHint { position: absolute; top: 14px; left: 50%; z-index: 3; width: max-content; max-width: calc(100% - 32px); padding: var(--space-2) var(--space-4); border-radius: var(--radius-full); background: rgb(22 23 21 / 88%); color: rgb(255 255 255 / 88%); font-size: var(--font-size-xs); line-height: 1.45; text-align: center; translate: -50% 0; pointer-events: none; }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-@media (max-width: 767px) {
+@container (max-width: 767px) {
   .notesPanel { padding: var(--space-4) var(--space-5); font-size: var(--font-size-base); }
   .notesNext { display: none; }
   .control { width: 36px; height: 36px; }
   .counter { min-width: 3.75rem; }
+}
+/* Phones and tablets: buttons a finger can hit, and no keyboard help. */
+@media (hover: none) and (pointer: coarse) {
+  .control { width: 44px; height: 44px; }
+  .keysOnly { display: none; }
+  /* Fingers swipe and tap through the slides: a press must not select their text or open a callout. */
+  .stage { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}
+/* A phone held upright with its slide standing: the bar keeps to the screen's width. */
+@container (max-width: 440px) {
+  .control { width: 38px; height: 38px; }
+  .counter { min-width: 3rem; padding: 0 var(--space-1); }
+  .controlDivider, .wideOnly { display: none; }
+}
+@container (orientation: portrait) {
+  .notesPanel { max-height: 52cqh; }
+}
+@container (max-width: 600px) {
+  .overview { padding: var(--space-6) var(--space-3) var(--space-16); }
+  .overviewGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-3); }
 }
 @media print {
   .toolbar { position: static; border: 0; }
