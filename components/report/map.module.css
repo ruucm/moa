@@ -6,7 +6,9 @@
 .root { --pmap-h: 520px; margin: var(--space-6) 0 var(--space-8); color: var(--color-text-primary); font-size: var(--font-size-sm); line-height: var(--line-height-ui); }
 .root *, .x *, .panel * { box-sizing: border-box; }
 .wrap { position: relative; isolation: isolate; overflow: hidden; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-surface-subtle); }
-.mapBox { position: relative; width: 100%; height: var(--pmap-h); }
+/* Leaflet stacks its panes and controls with z-index 200–1000. A map box keeps them inside it (isolation), so the
+   chip panels, the photo view and anything else drawn over the map stay above it. */
+.mapBox { position: relative; isolation: isolate; width: 100%; height: var(--pmap-h); }
 .mapBoxBig { position: absolute; inset: 0; height: auto; }
 .map { position: absolute; inset: 0; }
 .mapBox :global(.leaflet-container) { background: var(--color-surface-subtle); font: inherit; }
@@ -131,7 +133,8 @@
 .xClose:hover { background: var(--color-surface-hover); }
 .xClose:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .xBody { flex: 1; display: flex; min-height: 0; }
-.xMap { position: relative; flex: 1; min-width: 0; background: var(--color-surface-subtle); }
+/* The full-screen map and the count on it stay one layer of the dialog, under the chip panels (z-dialog) and the photo view. */
+.xMap { position: relative; isolation: isolate; flex: 1; min-width: 0; background: var(--color-surface-subtle); }
 .xPanel { flex: none; width: clamp(440px, 46vw, 820px); overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--color-border-subtle); background: var(--color-surface-panel); }
 .dbar { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--color-border-subtle); background: rgb(255 255 255 / 97%); }
 .dbar .badge { font-size: 13px; padding: 2px 9px; border-radius: 10px; }

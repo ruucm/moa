@@ -15,6 +15,30 @@ const openMaps = async page => {
   await expect(listings(page).locator('[data-pmap-pin]').first()).toBeVisible()
 }
 
+// Points inside a box that something else is drawn over (rows 12px apart, five columns). A plain hit test looks
+// through Leaflet's tiles and panes (pointer-events: none) and passes a panel the map covers, so pointer events are
+// on everywhere while it measures.
+const covered = (page, selector) => page.evaluate((selector) => {
+  const box = document.querySelector(selector)
+  const style = document.createElement('style')
+  style.textContent = '*, *::before, *::after { pointer-events: auto !important; }'
+  document.head.append(style)
+  try {
+    const r = box.getBoundingClientRect()
+    const out = []
+    for (let y = Math.max(r.top, 0) + 3; y < Math.min(r.bottom, innerHeight) - 2; y += 12) {
+      for (let i = 1; i < 6; i++) {
+        const x = r.left + (r.width * i) / 6
+        const hit = document.elementFromPoint(x, y)
+        if (!box.contains(hit)) out.push(`${Math.round(x)},${Math.round(y)} ${hit ? (typeof hit.className === 'string' && hit.className.split(' ')[0]) || hit.tagName : 'nothing'}`)
+      }
+    }
+    return out.length > 6 ? [...out.slice(0, 6), `… ${out.length} points`] : out
+  } finally {
+    style.remove()
+  }
+}, selector)
+
 test.beforeEach(async ({ page }) => { await login(page) })
 
 test('지도는 표시 · 카드를 그리고 칩 · 찾기 · 정렬로 지도와 목록을 같이 바꾼다', async ({ page }) => {
@@ -29,6 +53,7 @@ test('지도는 표시 · 카드를 그리고 칩 · 찾기 · 정렬로 지도�
   await chip.click()
   const panel = page.locator('[data-pmap="filter-panel"]')
   await expect(panel).toBeVisible()
+  expect(await covered(page, '[data-pmap="filter-panel"]')).toEqual([])
   await expect(chip).toHaveAttribute('aria-expanded', 'true')
   await panel.getByRole('button', { name: /^Markets/ }).click()
   await expect(cards).toHaveCount(2)
@@ -93,6 +118,31 @@ test('크게 보기는 사진을 넘기고 Esc 로 사진 · 크게 보기를 �
   await expect(page.evaluate(() => getComputedStyle(document.documentElement).overflow)).resolves.not.toBe('hidden')
 })
 
+test('크게 보기의 필터 판과 화면 가득 사진은 옆 지도의 그림 · 표시 · 알약보다 위에 그려진다', async ({ page }) => {
+  await openMaps(page)
+  await trip(page).locator('[data-pmap="expand"]').click()
+  const dialog = explorer(page)
+  await expect(dialog.locator('[data-pmap-pin]').first()).toBeVisible()
+  const map = await dialog.locator('[data-pmap="map"]').boundingBox()
+  const panel = dialog.locator('[data-pmap="filter-panel"]')
+  for (const chip of ['*', 'district']) {
+    await dialog.locator(`[data-pmap-chip="${chip}"]`).click()
+    await expect(panel).toBeVisible()
+    // The chip's panel opens over the map, which sits on the left …
+    const box = await panel.boundingBox()
+    expect(box.x).toBeLessThan(map.x + map.width - 100)
+    expect(box.y + box.height).toBeGreaterThan(map.y + 40)
+    // … and nothing of the map is drawn over it.
+    expect(await covered(page, '[data-pmap="filter-panel"]')).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+  }
+  await dialog.locator('[data-pmap="card"]').first().click()
+  await dialog.locator('[data-pmap="photo"]').click()
+  await expect(dialog.locator('[data-pmap="zoom"]')).toBeVisible()
+  expect(await covered(page, '[data-pmap="zoom"]')).toEqual([])
+})
+
 test('표시는 키보드로 열리고, 페이지 안 제목으로 가는 단추는 크게 보기를 닫고 그 제목으로 내려간다', async ({ page }) => {
   await openMaps(page)
   // N Seoul Tower stands apart from the other places, so it is a pin of its own, not inside a bubble.
@@ -141,6 +191,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
       const box = await page.locator('[data-pmap="filter-panel"]').boundingBox()
       expect(Math.abs(box.y + box.height - viewport.height)).toBeLessThanOrEqual(2)
       expect(Math.abs(box.width - viewport.width)).toBeLessThanOrEqual(1)
+      expect(await covered(page, '[data-pmap="filter-panel"]')).toEqual([])
       await page.keyboard.press('Escape')
     }
     const results = await wcag(page)
@@ -156,6 +207,15 @@ test('크게 보기도 접근성 검사를 통과하고 폰에서는 지도 아�
   await expect(dialog.locator('[data-pmap="title"]')).toBeVisible()
   const [map, panel] = await Promise.all([dialog.locator('[data-pmap="map"]').boundingBox(), dialog.locator('[data-pmap="panel"]').boundingBox()])
   expect(panel.y).toBeGreaterThanOrEqual(map.y + map.height - 2)
+  // Every filter in one sheet: it rises over the map and stays above it.
+  await dialog.locator('[data-pmap-chip="*"]').click()
+  const sheet = dialog.locator('[data-pmap="filter-panel"]')
+  await expect(sheet).toBeVisible()
+  expect((await sheet.boundingBox()).y).toBeLessThan(map.y + map.height - 20)
+  expect(await covered(page, '[data-pmap="filter-panel"]')).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await expect(dialog).toBeVisible()
   const results = await wcag(page)
   expect(results.violations.map(({ id, nodes }) => `${id}: ${nodes.length}`)).toEqual([])
 })
