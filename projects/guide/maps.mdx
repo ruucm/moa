@@ -112,10 +112,11 @@ export const listings = {
 `<PlaceMap>` puts places on a map — listings, restaurants, a trip. Each place is a pin, or a price tag;
 pins that would overlap merge into a numbered bubble that zooms in when clicked. Chips above the map
 filter the pins and the card list together, the list sorts, and a pin or a card opens a full-screen
-view with the place's photos and details. The page supplies everything as data, so the same component
-serves any kind of place. Every value on this page is an example.
+view with the place's photos and details. A heart on a card saves the place, and the Saved chip gathers
+the saved places on the map and in the list, like a stay app's wishlist. The page supplies everything as
+data, so the same component serves any kind of place. Every value on this page is an example.
 
-<Updated at="2026-12-18 · PlaceMap" />
+<Updated at="2026-12-22 · PlaceMap · saved places" />
 
 ## Pins with labels
 
@@ -156,7 +157,8 @@ import listings from '../src/listings.json'
 | `mutedLabel`, `legendNote`, `hint`, `updated` | Words for the legend and the line under the list (`hint: false` drops the line). |
 | `height`, `center`, `zoom` | The map's height in px (520 by default) and a fixed starting view instead of fitting every place. |
 | `tiles` | `{ url, attribution, maxZoom }` for another tile server. |
-| `id` | Keeps the remembered filters of two maps on one page apart. |
+| `id` | Keeps the remembered filters — and the saved places — of two maps on one page apart. |
+| `favorites` | Hearts are on by default. `false` turns them off; `{ key }` names the saved list, so maps on one page with the same key share it. |
 
 | Item field | What it does |
 |---|---|
@@ -190,11 +192,25 @@ A filter also takes `id`, `label`, `field`, `help`, `single` (one option at a ti
 option takes `label`, `chip` (a shorter text for the chip) and `sub`. In JSX, `test: (place) => …` can
 replace the matching rules.
 
+## Saved places
+
+A heart sits on every card's photo, and the full-screen view of a place has a Save button. A saved
+place's pin carries a small heart, and so does a bubble with one inside. The Saved chip, next to the
+search box, keeps only the saved places on the map and in the list (on top of the other chips), with
+their count on it; Reset shows every place again.
+
+Signed in — the owner, or a team member in a project they were invited to — the saved list belongs to
+the account: it is kept on the hub (`favorites.json` beside `pins.json`), so a place saved on a phone is
+there on the laptop. A guest on a shared link keeps the list in that browser, and a browser's own hearts
+join the account's list the next time it loads signed in. A list is one map's (its `favorites.key`, or
+its `id`), so a page can show one list on two maps — a full map and a short one of the picks — by giving
+both the same key.
+
 ## Keys
 
-Enter on a focused pin or card opens it. In the full-screen view, ← and → step through the photos and
-Esc closes, in turn, a zoomed photo, an open filter panel, and the view itself. Filters and the sort are
-remembered in the browser tab.
+Enter on a focused pin or card opens it, and the heart after each card saves it. In the full-screen view,
+← and → step through the photos and Esc closes, in turn, a zoomed photo, an open filter panel, and the
+view itself. Filters, the sort and the Saved chip are remembered in the browser tab.
 
 ## The map
 

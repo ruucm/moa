@@ -111,6 +111,7 @@ export function createReviewFixtures() {
     { id: 'review-member', email: 'member@moa.example', name: '팀원 예시', role: 'member', projects: ['moa-design', 'brand-notes'] },
   ].map(user => ({ ...user, hash: hashPassword(reviewPassword), createdAt: now, disabled: false }))
   fs.writeFileSync(path.join(reviewRoot, 'users.json'), JSON.stringify({ users, invites: [{ token: 'review-invitation-only', role: 'member', projects: ['moa-design'], createdAt: now, exp: Date.now() + 86400000 }] }, null, 2))
+  fs.rmSync(path.join(reviewRoot, 'favorites.json'), { force: true }) // the map's hearts start empty on every run
   fs.writeFileSync(path.join(reviewRoot, 'shares.json'), JSON.stringify({ shares: [{ token: 'review-document-link-only', slug: 'moa-design', doc: 'overview', media: [], api: [], createdAt: now }] }, null, 2))
   fs.writeFileSync(path.join(reviewRoot, 'projects', 'moa-design', 'long-content.mdx'), `export const title = '아주 긴 한글 제목과 표 그리고 URL의 반응형 읽기 검수'\nexport const group = '검수'\nexport const order = 20\n\n# 아주 긴 한글 제목도 좁은 화면에서 편안하게 읽을 수 있어야 합니다\n\n${'한글 문장과 숫자, 여러 가지 내용을 함께 기록합니다. '.repeat(8)}\n\nhttps://example.invalid/${'long-segment-'.repeat(30)}\n\n<DataTable cols={['첫 번째 열','두 번째 열','세 번째 열','네 번째 열','다섯 번째 열']} rows={[[ '${'아주긴단어'.repeat(12)}','예시','예시','예시','예시']]} />\n\n## 같은 제목\n\n첫 문단입니다.\n\n## 같은 제목\n\n두 번째 문단입니다.\n`)
   return reviewRoot

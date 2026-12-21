@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { login } from './review-session.mjs'
+import { reviewPassword } from '../scripts/review-fixtures.mjs'
 
 const wcag = page => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
 const maps = page => page.locator('[data-pmap="root"]')
@@ -218,4 +219,107 @@ test('크게 보기도 접근성 검사를 통과하고 폰에서는 지도 아�
   await expect(dialog).toBeVisible()
   const results = await wcag(page)
   expect(results.violations.map(({ id, nodes }) => `${id}: ${nodes.length}`)).toEqual([])
+})
+
+test('♡ 는 장소를 찜하고, 찜 칩은 찜한 곳만 지도와 목록에 모으며, 찜은 계정에 남아 다른 기기에서도 보인다', async ({ page, browser }) => {
+  await openMaps(page)
+  const map = trip(page)
+  const cards = map.locator('[data-pmap="card"]')
+  const chip = map.locator('[data-pmap-chip="saved"]')
+  await expect(chip).toHaveAttribute('aria-pressed', 'false')
+  await expect(chip.locator('b')).toHaveCount(0)
+  // A heart on a card saves the place: it fills, the chip counts it, and its pin carries a heart.
+  const palace = map.getByRole('button', { name: 'Save Gyeongbokgung Palace' })
+  const kept = page.waitForResponse(r => r.url().includes('/api/favorites') && r.request().method() === 'POST')
+  await palace.click()
+  expect((await kept).ok()).toBeTruthy()
+  await expect(palace).toHaveAttribute('aria-pressed', 'true')
+  await expect(chip.locator('b')).toHaveText('1')
+  await expect(map.locator('[data-pmap-saved="true"]')).not.toHaveCount(0)
+  const market = map.getByRole('button', { name: 'Save Gwangjang Market' })
+  await market.click()
+  await expect(chip.locator('b')).toHaveText('2')
+  // The heart widens the pin: its text stays inside it (a pin is as wide as its content).
+  const marketPin = map.locator('[data-pmap-pin][data-pmap-saved]', { hasText: 'Gwangjang' })
+  await expect(marketPin).toBeVisible()
+  expect(await marketPin.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+  // The chip keeps only the saved places, on the map and in the list.
+  await chip.click()
+  await expect(chip).toHaveAttribute('aria-pressed', 'true')
+  await expect(cards).toHaveCount(2)
+  await expect(map.locator('[data-pmap="count"]')).toContainText('Places 2')
+  await expect(map.locator('[data-pmap-pin]:not([data-pmap-saved])')).toHaveCount(0)
+  // The other map on the page keeps a list of its own.
+  await expect(listings(page).locator('[data-pmap-chip="saved"] b')).toHaveCount(0)
+  // The list is the account's: a browser that never saw this page (another device) shows the same two.
+  const other = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  try {
+    const second = await other.newPage()
+    await login(second)
+    await second.goto('/p/guide/maps')
+    await expect(trip(second).locator('[data-pmap-chip="saved"] b')).toHaveText('2')
+    await expect(trip(second).getByRole('button', { name: 'Save Gwangjang Market' })).toHaveAttribute('aria-pressed', 'true')
+  } finally { await other.close() }
+  // A reload keeps the saved view (this tab remembers the chip).
+  await page.reload()
+  await expect(trip(page).locator('[data-pmap="card"]')).toHaveCount(2)
+  await expect(chip).toHaveAttribute('aria-pressed', 'true')
+  // The full-screen view takes the heart off the place on screen and keeps it open until the reader goes back.
+  await cards.filter({ hasText: 'Gyeongbokgung Palace' }).click()
+  const dialog = explorer(page)
+  const save = dialog.locator('[data-pmap="save-detail"]')
+  await expect(save).toHaveAttribute('aria-pressed', 'true')
+  await save.click()
+  await expect(save).toHaveAttribute('aria-pressed', 'false')
+  await expect(dialog.locator('[data-pmap="title"]')).toHaveText('Gyeongbokgung Palace')
+  await dialog.locator('[data-pmap="back"]').click()
+  await expect(dialog.locator('[data-pmap="card"]')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(cards).toHaveCount(1)
+  // Nothing saved left: the list says how to save, and Reset shows every place again.
+  await market.click()
+  await expect(map.locator('[data-pmap="empty"]')).toContainText('Nothing saved yet')
+  await map.locator('[data-pmap-chip="reset"]').click()
+  await expect(chip).toHaveAttribute('aria-pressed', 'false')
+  await expect(cards).toHaveCount(8)
+})
+
+test('계정이 없으면(공유 링크 손님) 찜은 이 브라우저에 남는다', async ({ page }) => {
+  await page.route('**/api/favorites**', route => route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"Login required."}' }))
+  await openMaps(page)
+  const map = trip(page)
+  const chip = map.locator('[data-pmap-chip="saved"]')
+  await map.getByRole('button', { name: 'Save Bukchon Hanok Village' }).click()
+  await expect(chip.locator('b')).toHaveText('1')
+  await expect(chip).toHaveAttribute('title', /this browser only/)
+  await page.reload()
+  await expect(map.getByRole('button', { name: 'Save Bukchon Hanok Village' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(chip.locator('b')).toHaveText('1')
+})
+
+test('찜 API 는 계정마다 따로 두고, 초대받지 않은 프로젝트와 잘못된 요청을 거절한다', async ({ page, playwright }) => {
+  const api = page.request
+  const body = { slug: 'guide', doc: 'maps', list: 'guide-trip' }
+  // The admin's list and the member's list are apart.
+  expect((await (await api.post('/api/favorites', { data: { ...body, id: 'bukchon', on: true } })).json()).ids).toEqual(['bukchon'])
+  expect((await (await api.post('/api/favorites', { data: { ...body, id: 'insadong', on: true } })).json()).ids).toEqual(['insadong', 'bukchon'])
+  expect((await (await api.get('/api/favorites?slug=guide&doc=maps')).json()).lists).toEqual({ 'guide-trip': ['insadong', 'bukchon'] })
+  // Bad requests and a document that is not there.
+  expect((await api.post('/api/favorites', { data: { ...body, id: 'bukchon' } })).status()).toBe(400)
+  expect((await api.post('/api/favorites', { data: { ...body, ids: [7] } })).status()).toBe(400)
+  expect((await api.post('/api/favorites', { data: { ...body, doc: 'no-such-doc', id: 'x', on: true } })).status()).toBe(404)
+  // A member sees only their invited projects (guide is not one of them).
+  const member = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL })
+  expect((await member.post('/api/login', { data: { email: 'member@moa.example', password: reviewPassword } })).ok()).toBeTruthy()
+  expect((await member.get('/api/favorites?slug=guide&doc=maps')).status()).toBe(403)
+  await member.dispose()
+  // No account: the gate answers 401.
+  const guest = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL })
+  expect((await guest.get('/api/favorites?slug=guide&doc=maps')).status()).toBe(401)
+  await guest.dispose()
+  // Setting the whole list (a browser's own hearts joining the account's), then clearing it.
+  expect((await (await api.post('/api/favorites', { data: { ...body, ids: ['namsan', 'insadong'] } })).json()).ids).toEqual(['namsan', 'insadong'])
+  expect((await (await api.post('/api/favorites', { data: { ...body, ids: [] } })).json()).ids).toEqual([])
+  expect((await (await api.get('/api/favorites?slug=guide&doc=maps')).json()).lists).toEqual({})
 })

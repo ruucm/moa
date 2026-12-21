@@ -5,7 +5,8 @@
 // card list under it together, the list sorts, and a pin or a card opens a full-screen view: the map on
 // one side, the place's photos and details on the other. Listings, restaurants, a trip — the page
 // supplies the places, the legend, the filters and the sorts as data; nothing here knows the domain.
-// Leaflet 1.9.4 ships in ./vendor and loads on first use, so a shared page shows its map too.
+// Leaflet 1.9.4 ships in ./vendor and loads on first use, so a shared page shows its map too. A heart on a card or a
+// place saves it, and the Saved chip gathers the saved places on the map and in the list (kept per account, see below).
 // Props and live examples: projects/guide/maps.mdx (/p/guide/maps).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -99,6 +100,12 @@ const EN = {
   several: 'Several (click to zoom in)', muted: 'Past', today: 'Today', past: 'Past', jump: 'Show on this page',
   hint: 'Chips above filter the map and the list together: any value within a chip, every chip at once. A pin or a card opens the full-screen view, and Esc closes it. A numbered bubble zooms into its places; click this map once before zooming it with the mouse wheel.',
   updated: (when) => `Data as of ${when}.`, list: 'Places',
+  save: 'Save', saved: 'Saved', saveThis: (title) => `Save ${title}`, savedChip: 'Saved',
+  savedOnly: (n) => `Show only saved places (${n})`, showEvery: 'Show every place',
+  savedEmpty: 'Nothing saved yet. Tap ♡ on a card, or on a place in the full-screen view, to keep it here.',
+  savedHidden: 'No saved place matches these filters.',
+  savedWhere: { server: 'Saved places are kept in your account, so they show on your other devices too.', local: 'Saved places are kept in this browser only.' },
+  hintSaved: '♡ saves a place, and the Saved chip shows only the saved ones on the map and in the list.',
 }
 const KO = {
   title: '지도', countLabel: '장소', loading: '지도를 불러오는 중입니다…',
@@ -114,6 +121,12 @@ const KO = {
   several: '여러 곳(누르면 확대)', muted: '지난 것', today: '오늘', past: '지남', jump: '페이지에서 보기',
   hint: '위 칩으로 고르면 지도와 목록이 바로 바뀝니다(같은 칩 안은 또는, 칩끼리는 그리고). 표시나 카드를 누르면 화면 전체로 크게 열리고 Esc 로 닫습니다. 숫자가 든 묶음 표시는 누르면 그 자리로 확대되고, 이 작은 지도는 한 번 누른 뒤에 마우스 휠로 확대 · 축소합니다.',
   updated: (when) => `자료 ${when}.`, list: '목록',
+  save: '찜하기', saved: '찜함', saveThis: (title) => `${title} 찜하기`, savedChip: '찜',
+  savedOnly: (n) => `찜한 곳만 보기 (${n}곳)`, showEvery: '전체 보기',
+  savedEmpty: '아직 찜한 곳이 없습니다. 카드나 크게 보기의 ♡ 를 누르면 여기에 모입니다.',
+  savedHidden: '조건에 맞는 찜한 곳이 없습니다.',
+  savedWhere: { server: '찜한 곳은 계정에 저장되어 다른 기기에서도 보입니다.', local: '찜한 곳은 이 브라우저에만 저장됩니다.' },
+  hintSaved: '♡ 를 누르면 찜하고, 위의 찜 칩을 누르면 찜한 곳만 지도와 목록에 모입니다.',
 }
 function makeWords(locale, unit, countLabel) {
   const ko = locale === 'ko'
@@ -131,6 +144,7 @@ function makeWords(locale, unit, countLabel) {
     showMatching: (k) => (ko ? `조건에 맞는 ${n(k)} 보기` : `Show the ${n(k)} that match`),
     clusterTitle: (k, names) => `${n(k)}: ${names}`,
     totalLine: (k) => (ko ? <><b>{countLabel || base.countLabel}</b> {n(k)}</> : <b>{n(k)}</b>),
+    savedLine: (k, total) => (ko ? <>찜한 <b>{n(k)}</b> / 전체 {n(total)}</> : <><b>{k}</b> saved of {n(total)}</>),
   }
 }
 
@@ -172,6 +186,8 @@ function normalize(props) {
     center: Array.isArray(raw.center) && raw.center.length === 2 ? raw.center.map(Number) : null, zoom: Number(raw.zoom) || null,
     tiles: { ...OSM, ...(raw.tiles || {}) }, items, tagPins: items.some((x) => x.pin && typeof x.pin === 'object'),
     store: String(raw.id ?? raw.title ?? ''),
+    // Hearts are on unless `favorites: false`; maps on one page with the same `favorites.key` keep one saved list.
+    favorites: raw.favorites === false ? null : { key: String((raw.favorites && raw.favorites.key) ?? raw.id ?? raw.title ?? '') },
   }
 }
 
@@ -231,10 +247,11 @@ function compare(spec, a, b, locale) {
   const r = Number.isFinite(na) && Number.isFinite(nb) ? na - nb : String(va).localeCompare(String(vb), locale, { numeric: true })
   return spec.desc ? -r : r
 }
-function useView(cfg, flt, q, sort) {
+// savedOnly keeps only the places in `saved` (the ids the reader hearted), on top of the chips and the search.
+function useView(cfg, flt, q, sort, savedOnly, saved) {
   return useMemo(() => {
     const opts = Object.fromEntries(cfg.filters.map((f) => [f.id, optionsOf(f, cfg.items)]))
-    const pass = (x, except) => textOk(x, q.trim(), cfg.search ? cfg.search.fields : []) &&
+    const pass = (x, except) => (!savedOnly || saved.has(x.id)) && textOk(x, q.trim(), cfg.search ? cfg.search.fields : []) &&
       cfg.filters.every((f) => f.id === except || filterOk(f, x, flt[f.id], opts[f.id]))
     const spec = cfg.sorts.find((o) => o.id === sort) || null
     const list = cfg.items.filter((x) => pass(x))
@@ -246,7 +263,7 @@ function useView(cfg, flt, q, sort) {
     }
     const active = cfg.filters.filter((f) => (flt[f.id] || []).length).length + (q.trim() ? 1 : 0)
     return { list, ids: new Set(list.map((x) => x.id)), sig: list.map((x) => x.id).join('|'), counts, opts, active }
-  }, [cfg, flt, q, sort])
+  }, [cfg, flt, q, sort, savedOnly, savedOnly ? saved : null])
 }
 function chipText(f, chosenKeys, opts, T) {
   const chosen = opts.filter((o) => (chosenKeys || []).includes(o.key))
@@ -254,6 +271,127 @@ function chipText(f, chosenKeys, opts, T) {
   if (f.match === 'all') return `${f.label} ${chosen.length}`
   const first = chosen[0].chip || chosen[0].label
   return chosen.length > 1 ? T.more(first, chosen.length - 1) : first
+}
+
+// ---------------------------------------------------------------- saved places (hearts, like a stay app's wishlist)
+// A heart keeps a place in the reader's saved list for a map. Signed in (the owner or a team account), the list is the
+// account's, in favorites.json on the hub (GET and POST /api/favorites), so it follows the reader to another device; a
+// shared-link guest, or a page the hub won't answer for, keeps it in this browser (localStorage). Every map on the page
+// that shows a list redraws when it changes, and a browser's own hearts join the account's list the next time it loads.
+const HEART_PATH = 'M16 27.6C9.8 23.5 3.4 18.4 3.4 11.9c0-3.6 2.8-6.5 6.4-6.5 2.5 0 4.8 1.4 6.2 3.6 1.4-2.2 3.7-3.6 6.2-3.6 3.6 0 6.4 2.9 6.4 6.5 0 6.5-6.4 11.6-12.6 15.7z'
+const HEART = <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d={HEART_PATH} /></svg>
+const HEART_HTML = `<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="${HEART_PATH}"/></svg>`
+
+const SAVED = new Map() // list key → { ids, from, mode, seq, version, subs, … }
+const savedLoads = new Map() // "<slug>/<doc>" → Promise of the account's lists on that page, or null
+// The document the map is on — /p/<project>/<doc> (a shared link opens the same path).
+function savedPage() {
+  if (typeof location === 'undefined') return null
+  const m = location.pathname.match(/^\/p\/([^/]+)\/([^/]+)\/?$/)
+  if (!m) return null
+  try { return { slug: decodeURIComponent(m[1]), doc: decodeURIComponent(m[2]) } } catch (e) { return null }
+}
+function readLocal(key) {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(key) || 'null')
+    if (v && Array.isArray(v.ids)) return { ids: v.ids.map(String), from: v.from === 'server' ? 'server' : 'local' }
+  } catch (e) { /* blocked or broken */ }
+  return { ids: [], from: 'local' }
+}
+function writeLocal(key, value) {
+  try { window.localStorage.setItem(key, JSON.stringify(value)) } catch (e) { /* storage full or blocked */ }
+}
+function savedEmit(s) {
+  s.version += 1
+  for (const fn of s.subs) fn()
+}
+function savedSet(s, ids, from) {
+  s.ids = ids
+  s.from = from
+  writeLocal(s.lsKey, { ids, from })
+  savedEmit(s)
+}
+function savedSend(s, body) {
+  const seq = ++s.seq
+  fetch('/api/favorites', {
+    method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ slug: s.page.slug, doc: s.page.doc, list: s.list, ...body }),
+  }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    // The answer is the whole list as the hub keeps it; an older request answering late changes nothing.
+    .then((data) => { if (seq === s.seq && Array.isArray(data.ids)) savedSet(s, data.ids.map(String), 'server') })
+    .catch(() => { s.mode = 'local'; savedSet(s, s.ids, 'local') })
+}
+function savedStore(list) {
+  const page = savedPage()
+  const key = `${page ? `${page.slug}/${page.doc}` : location.pathname}#${list}`
+  let s = SAVED.get(key)
+  if (s) return s
+  const lsKey = `moa.saved:${key}`
+  const cached = readLocal(lsKey)
+  s = { key, list, page, lsKey, ids: cached.ids, from: cached.from, mode: page ? 'loading' : 'local', seq: 0, version: 0, subs: new Set() }
+  SAVED.set(key, s)
+  if (SAVED.size === 1) {
+    // Another tab of this browser saved something: show it here too.
+    window.addEventListener('storage', (e) => {
+      for (const one of SAVED.values()) {
+        if (e.key !== one.lsKey) continue
+        const now = readLocal(one.lsKey)
+        one.ids = now.ids
+        one.from = now.from
+        savedEmit(one)
+      }
+    })
+  }
+  if (page) {
+    const pageKey = `${page.slug}/${page.doc}`
+    if (!savedLoads.has(pageKey)) {
+      savedLoads.set(pageKey, fetch(`/api/favorites?slug=${encodeURIComponent(page.slug)}&doc=${encodeURIComponent(page.doc)}`, { credentials: 'same-origin', headers: { accept: 'application/json' } })
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null))
+    }
+    savedLoads.get(pageKey).then((data) => {
+      if (!data || !data.lists) { s.mode = 'local'; savedEmit(s); return }
+      s.mode = 'server'
+      if (s.seq) { savedEmit(s); return } // hearted while it loaded: those requests answer with the list
+      const theirs = Array.isArray(data.lists[list]) ? data.lists[list].map(String) : []
+      const mine = s.from === 'local' ? s.ids.filter((id) => !theirs.includes(id)) : []
+      if (mine.length) { savedSet(s, [...mine, ...theirs], 'local'); savedSend(s, { ids: s.ids }) }
+      else savedSet(s, theirs, 'server')
+    })
+  }
+  return s
+}
+function savedToggle(s, id) {
+  const on = !s.ids.includes(id)
+  const ids = on ? [id, ...s.ids.filter((x) => x !== id)] : s.ids.filter((x) => x !== id)
+  if (s.mode === 'local') { savedSet(s, ids, 'local'); return }
+  savedSet(s, ids, s.from)
+  savedSend(s, { id, on })
+}
+// The map's saved list (null with `favorites: false`); the component redraws whenever it changes.
+function useSavedStore(cfg) {
+  const key = cfg.favorites ? cfg.favorites.key : null
+  const s = useMemo(() => (key != null && typeof window !== 'undefined' ? savedStore(key) : null), [key])
+  const [, bump] = useState(0)
+  useEffect(() => {
+    if (!s) return undefined
+    const fn = () => bump((n) => n + 1)
+    s.subs.add(fn)
+    fn() // a change between the render and this effect
+    return () => { s.subs.delete(fn) }
+  }, [s])
+  return s
+}
+
+// The heart on a card: a button of its own, laid over the corner of the card's photo.
+function SaveHeart({ x, fav, T }) {
+  if (!fav) return null
+  const on = fav.set.has(x.id)
+  return (
+    <button type="button" className={cx(styles.heart, on && styles.heartOn)} aria-pressed={on} aria-label={T.saveThis(x.title)}
+      title={on ? T.saved : T.save} onClick={(e) => { e.stopPropagation(); fav.toggle(x.id) }} data-pmap="save">
+      {HEART}
+    </button>
+  )
 }
 
 // ---------------------------------------------------------------- one place, as text and pictures
@@ -269,19 +407,20 @@ function ddayOf(x, cfg, T) {
 }
 const toneText = (tone) => (tone ? styles[`t_${tone}`] : null)
 
-function pinHtml(x, on) {
+function pinHtml(x, on, saved) {
   const cls = cx(styles.pin, x._muted && styles.muted, on && styles.on)
-  // data-pmap-pin names the place's group (and data-pmap-on the place on screen) for scripts and tests.
-  const attrs = `style="--c:${x._color}" data-pmap-pin="${esc(x.group ?? 'place')}"${on ? ' data-pmap-on="true"' : ''}`
+  // data-pmap-pin names the place's group (data-pmap-on the place on screen, data-pmap-saved a hearted one) for scripts and tests.
+  const attrs = `style="--c:${x._color}" data-pmap-pin="${esc(x.group ?? 'place')}"${on ? ' data-pmap-on="true"' : ''}${saved ? ' data-pmap-saved="true"' : ''}`
+  const heart = saved ? `<i class="${styles.pinHeart}">${HEART_HTML}</i>` : ''
   const p = x.pin
   if (p && typeof p === 'object') {
     const tab = p.tab ? `<small class="${styles.tab}">${esc(p.tab)}</small>` : ''
     const badge = p.badge ? `<em class="${cx(styles.pinBadge, toneText(p.badgeTone || 'accent'))}">${esc(p.badge)}</em>` : ''
     const sub = p.sub || badge ? `<span class="${cx(styles.pinSub, toneText(p.subTone))}">${esc(p.sub || '')}${badge}</span>` : ''
-    return `<div class="${cx(cls, styles.pinTag)}" ${attrs}>${tab}<b>${esc(p.main ?? x.title)}</b>${sub}</div>`
+    return `<div class="${cx(cls, styles.pinTag)}" ${attrs}>${tab}<b>${heart}${esc(p.main ?? x.title)}</b>${sub}</div>`
   }
   const text = typeof p === 'string' && p ? p : shorten(x.title, 16)
-  return `<div class="${cx(cls, styles.pinPill)}" ${attrs}><b>${esc(text)}</b></div>`
+  return `<div class="${cx(cls, styles.pinPill)}" ${attrs}><b>${heart}${esc(text)}</b></div>`
 }
 function clusterSummary(list, cfg) {
   if (!cfg.cluster) return ''
@@ -290,12 +429,13 @@ function clusterSummary(list, cfg) {
   const v = cfg.cluster.pick === 'max' ? Math.max(...values) : Math.min(...values)
   return `${cfg.cluster.prefix || ''}${formatValue(v, cfg.cluster.format, cfg.locale)}${cfg.cluster.suffix || ''}`
 }
-function clusterHtml(list, cfg, T) {
+function clusterHtml(list, cfg, T, saved) {
   const lead = cfg.highlight && list.some((x) => String(x.group) === cfg.highlight && !x._muted)
   const leadColor = lead ? (cfg.legend.find((g) => g.id === cfg.highlight) || {}).color : null
   const sum = clusterSummary(list, cfg)
-  return `<div class="${cx(styles.pin, styles.pinPill, styles.cluster, lead && styles.lead)}" data-pmap-pin="cluster"${lead ? ` style="--lead:${leadColor}"` : ''}>` +
-    `${lead ? '<i></i>' : ''}<b>${esc(T.n(list.length))}</b>${sum ? `<span>${esc(sum)}</span>` : ''}</div>`
+  const hearts = saved ? list.some((x) => saved.has(x.id)) : false
+  return `<div class="${cx(styles.pin, styles.pinPill, styles.cluster, lead && styles.lead)}" data-pmap-pin="cluster"${hearts ? ' data-pmap-saved="true"' : ''}${lead ? ` style="--lead:${leadColor}"` : ''}>` +
+    `${lead ? '<i></i>' : ''}<b>${hearts ? `<i class="${styles.pinHeart}">${HEART_HTML}</i>` : ''}${esc(T.n(list.length))}</b>${sum ? `<span>${esc(sum)}</span>` : ''}</div>`
 }
 // Leaflet makes a marker focusable (role="button") but only opens popups on Enter: Enter and Space here
 // do what a click does.
@@ -309,20 +449,22 @@ const onActivate = (marker, act) => marker.on('keydown', (e) => {
 // A pin's size on screen, estimated from its text (wide CJK characters, narrower Latin ones).
 const WIDE = /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/
 const textWidth = (text, px) => [...String(text ?? '')].reduce((sum, ch) => sum + (WIDE.test(ch) ? px : px * 0.6), 0)
-function pinBox(x) {
+function pinBox(x, saved) {
   const p = x.pin
+  const heart = saved && saved.has(x.id) ? 14 : 0
   if (p && typeof p === 'object') {
-    return { w: Math.max(textWidth(p.main ?? x.title, 13.5), textWidth(`${p.sub || ''} ${p.badge || ''}`, 11), textWidth(p.tab, 10.5) + 12) + 22, h: 52 }
+    return { w: Math.max(textWidth(p.main ?? x.title, 13.5) + heart, textWidth(`${p.sub || ''} ${p.badge || ''}`, 11), textWidth(p.tab, 10.5) + 12) + 22, h: 52 }
   }
-  return { w: textWidth(typeof p === 'string' && p ? p : shorten(x.title, 16), 13) + 24, h: 30 }
+  return { w: textWidth(typeof p === 'string' && p ? p : shorten(x.title, 16), 13) + heart + 24, h: 30 }
 }
 // Pins that would overlap on screen merge into one bubble, redrawn on every zoom. A bubble sits at the middle of its
 // places and has a size of its own, so merging repeats until nothing drawn overlaps.
-function clusterItems(map, list, cfg, T) {
-  const boxOf = (g) => (g.list.length === 1 ? pinBox(g.list[0]) : { w: textWidth(`${T.n(g.list.length)} ${clusterSummary(g.list, cfg)}`, 12.5) + 30, h: 30 })
+function clusterItems(map, list, cfg, T, saved) {
+  const boxOf = (g) => (g.list.length === 1 ? pinBox(g.list[0], saved)
+    : { w: textWidth(`${T.n(g.list.length)} ${clusterSummary(g.list, cfg)}`, 12.5) + (saved && g.list.some((x) => saved.has(x.id)) ? 14 : 0) + 30, h: 30 })
   const groups = list.map((x) => {
     const p = map.latLngToLayerPoint([x.lat, x.lon])
-    return { p, pts: [p], list: [x], box: pinBox(x) }
+    return { p, pts: [p], list: [x], box: pinBox(x, saved) }
   })
   for (let merged = true; merged;) {
     merged = false
@@ -350,11 +492,12 @@ function clusterItems(map, list, cfg, T) {
 const fitPad = (big, tagPins) => ({ paddingTopLeft: [big ? 70 : 44, (tagPins ? 70 : 52) + (big ? 40 : 56)], paddingBottomRight: [big ? 70 : 44, big ? 80 : 72] })
 // initial: { id, zoom } that place · { ids } those places · none → every place.
 // focus: { id, zoom, tick } moves to that place whenever it changes. fitSig: refit when the filtered set changes.
-function MapCanvas({ cfg, T, items, byId, selId, initial, focus, onPick, onCluster, wheel, big, fitSig }) {
+// saved: the ids the reader hearted (null without hearts) — their pins carry a heart; savedSig redraws when they change.
+function MapCanvas({ cfg, T, items, byId, selId, initial, focus, onPick, onCluster, wheel, big, fitSig, saved, savedSig }) {
   const boxRef = useRef(null)
   const st = useRef({})
   const cb = useRef({})
-  cb.current = { cfg, T, items, byId, selId, onPick, onCluster }
+  cb.current = { cfg, T, items, byId, selId, onPick, onCluster, saved }
   const initRef = useRef(initial)
   const [ready, setReady] = useState(false)
   const [err, setErr] = useState(null)
@@ -362,12 +505,13 @@ function MapCanvas({ cfg, T, items, byId, selId, initial, focus, onPick, onClust
   const draw = () => {
     const { map, L, layer } = st.current
     if (!map || !L || !layer) return
-    const { cfg: c, T: t, items: all, byId: known, selId: sel } = cb.current
+    const { cfg: c, T: t, items: all, byId: known, selId: sel, saved: keep } = cb.current
     layer.clearLayers()
     const addPin = (x, on) => {
+      const hearted = !!(keep && keep.has(x.id))
       const marker = L.marker([x.lat, x.lon], {
-        icon: L.divIcon({ className: styles.icon, html: pinHtml(x, on), iconSize: [0, 0] }),
-        title: [x.title, pinText(x)].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · '),
+        icon: L.divIcon({ className: styles.icon, html: pinHtml(x, on, hearted), iconSize: [0, 0] }),
+        title: [x.title, pinText(x), hearted && t.saved].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · '),
         zIndexOffset: on ? 3000 : x._muted ? -300 : (c.legend.length - x._gi) * 100,
         riseOnHover: true,
       })
@@ -380,7 +524,7 @@ function MapCanvas({ cfg, T, items, byId, selId, initial, focus, onPick, onClust
       const lat = list.reduce((sum, x) => sum + x.lat, 0) / list.length
       const lon = list.reduce((sum, x) => sum + x.lon, 0) / list.length
       const marker = L.marker([lat, lon], {
-        icon: L.divIcon({ className: styles.icon, html: clusterHtml(list, c, t), iconSize: [0, 0] }),
+        icon: L.divIcon({ className: styles.icon, html: clusterHtml(list, c, t, keep), iconSize: [0, 0] }),
         title: t.clusterTitle(list.length, list.map((x) => x.title).join(', ')), zIndexOffset: 1500, riseOnHover: true,
       })
       const open = () => {
@@ -391,7 +535,7 @@ function MapCanvas({ cfg, T, items, byId, selId, initial, focus, onPick, onClust
       onActivate(marker, open)
       layer.addLayer(marker)
     }
-    for (const g of clusterItems(map, all.filter((x) => hasLoc(x) && x.id !== sel), c, t)) {
+    for (const g of clusterItems(map, all.filter((x) => hasLoc(x) && x.id !== sel), c, t, keep)) {
       if (g.list.length === 1) addPin(g.list[0], false)
       else addCluster(g.list)
     }
@@ -437,7 +581,7 @@ function MapCanvas({ cfg, T, items, byId, selId, initial, focus, onPick, onClust
     }
   }, [])
 
-  useEffect(() => { if (ready) draw() }, [ready, selId, items])
+  useEffect(() => { if (ready) draw() }, [ready, selId, items, savedSig])
 
   // The filtered places change: show them all, unless the place being looked at is still among them.
   const firstFit = useRef(true)
@@ -574,7 +718,7 @@ function FilterPanel({ which, anchor, cfg, view, flt, setFlt, onReset, onClose, 
   )
 }
 
-function FilterBar({ cfg, view, flt, setFlt, q, setQ, onReset, big, host, T }) {
+function FilterBar({ cfg, view, flt, setFlt, q, setQ, onReset, big, host, T, fav }) {
   const [open, setOpen] = useState(null) // { id, el }
   const openRef = useRef(null)
   openRef.current = open
@@ -589,6 +733,12 @@ function FilterBar({ cfg, view, flt, setFlt, q, setQ, onReset, big, host, T }) {
     <>
       <div className={cx(styles.bar, big && styles.barBig)} role="toolbar" aria-label={T.toolbar} data-pmap="filters">
         {cfg.search && <input className={styles.search} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={cfg.search.placeholder || T.search} aria-label={T.searchLabel} data-pmap="search" />}
+        {fav && (
+          <button type="button" className={cx(styles.chip, styles.chipSaved, fav.only && styles.chipOn)} aria-pressed={fav.only} aria-label={T.savedOnly(fav.count)}
+            title={`${T.savedOnly(fav.count)} · ${fav.mode === 'local' ? T.savedWhere.local : T.savedWhere.server}`} onClick={() => { setOpen(null); fav.setOnly(!fav.only) }} data-pmap-chip="saved">
+            {HEART}<span>{T.savedChip}</span>{fav.count > 0 && <b>{fav.count}</b>}
+          </button>
+        )}
         {cfg.filters.length > 1 && (
           <button type="button" className={cx(styles.chip, view.active > 0 && styles.chipOn, open && open.id === '*' && styles.chipOpen)} aria-haspopup="dialog" aria-expanded={!!(open && open.id === '*')} onClick={(e) => toggle('*', e.currentTarget)} data-pmap-chip="*">
             {FILTER_ICON}<span>{T.filters}</span>{view.active > 0 && <b>{view.active}</b>}
@@ -602,7 +752,7 @@ function FilterBar({ cfg, view, flt, setFlt, q, setQ, onReset, big, host, T }) {
             </button>
           )
         })}
-        {view.active > 0 && <button type="button" className={cx(styles.chip, styles.chipReset)} onClick={() => { setOpen(null); onReset() }} data-pmap-chip="reset">↺ {T.reset}</button>}
+        {(view.active > 0 || (fav && fav.only)) && <button type="button" className={cx(styles.chip, styles.chipReset)} onClick={() => { setOpen(null); onReset() }} data-pmap-chip="reset">↺ {T.reset}</button>}
       </div>
       {open && target && createPortal(<FilterPanel which={open.id} anchor={open.el} cfg={cfg} view={view} flt={flt} setFlt={setFlt} onReset={onReset} onClose={close} T={T} />, target)}
     </>
@@ -621,7 +771,7 @@ function SortSelect({ cfg, sort, setSort, T }) {
 }
 
 // The count under the map, like a property map's: how many match, of how many; split by a field.
-function CountPill({ cfg, view, total, onClick, T }) {
+function CountPill({ cfg, view, total, onClick, T, fav }) {
   const by = cfg.countBy
   let parts = []
   if (by) {
@@ -632,7 +782,7 @@ function CountPill({ cfg, view, total, onClick, T }) {
   }
   return (
     <button type="button" className={styles.count} onClick={onClick} data-pmap="count">
-      <span><b>{T.countLabel} {view.list.length}</b>{view.list.length !== total && <em> / {total}</em>}</span>
+      <span>{fav && fav.only && <i className={styles.countHeart} title={T.savedChip}>{HEART}</i>}<b>{T.countLabel} {view.list.length}</b>{view.list.length !== total && <em> / {total}</em>}</span>
       {parts.length > 0 && <span className={styles.countSub}>{parts.join(' · ')}</span>}
     </button>
   )
@@ -674,8 +824,15 @@ function InfoValue({ row, item }) {
   )
 }
 
+// Nothing to list: nothing saved yet, saved places the chips hide, or places the chips hide.
+function Empty({ T, fav, onReset }) {
+  if (fav && fav.only && !fav.count) return <div className={styles.empty} data-pmap="empty">{T.savedEmpty} <button type="button" className={styles.linkBtn} onClick={() => fav.setOnly(false)}>{T.showEvery}</button></div>
+  if (fav && fav.only) return <div className={styles.empty} data-pmap="empty">{T.savedHidden} <button type="button" className={styles.linkBtn} onClick={fav.clearFilters}>{T.resetFilters}</button></div>
+  return <div className={styles.empty} data-pmap="empty">{T.empty} <button type="button" className={styles.linkBtn} onClick={onReset}>{T.resetFilters}</button></div>
+}
+
 // ---------------------------------------------------------------- full screen: map + the place (or the list)
-function Explorer({ cfg, T, cat, view, flt, setFlt, q, setQ, sort, setSort, onReset, open, onClose }) {
+function Explorer({ cfg, T, cat, view, flt, setFlt, q, setQ, sort, setSort, onReset, open, onClose, fav, savedSig }) {
   const { items, byId, hasMuted } = cat
   const [sel, setSel] = useState(open.id || null)
   const [spot, setSpot] = useState(open.ids && open.ids.length ? open.ids : null)
@@ -769,8 +926,11 @@ function Explorer({ cfg, T, cat, view, flt, setFlt, q, setQ, sort, setSort, onRe
     else if (el.offsetLeft + el.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = el.offsetLeft + el.offsetWidth - box.clientWidth + 4
   }, [photo, sel])
 
-  // A filter that drops the place on screen goes back to the list.
-  useEffect(() => { if (sel && !view.ids.has(sel)) { setSel(null); setZoomed(false) } }, [view.sig])
+  // A filter that drops the place on screen goes back to the list — but not taking the heart off the place on screen
+  // while only saved places show: it stays open until the reader moves on.
+  const held = useRef(null)
+  useEffect(() => { if (sel && !view.ids.has(sel) && held.current !== sel) { setSel(null); setZoomed(false) } }, [view.sig])
+  useEffect(() => { if (held.current && held.current !== sel) held.current = null }, [sel])
 
   const list = spot ? spot.filter((id) => view.ids.has(id)).map((id) => byId[id]).filter(Boolean) : view.list
   const filtered = view.list.length !== items.length
@@ -787,12 +947,13 @@ function Explorer({ cfg, T, cat, view, flt, setFlt, q, setQ, sort, setSort, onRe
         <div className={styles.xLegend}><Legend cfg={cfg} T={T} hasMuted={hasMuted} note /></div>
         <button type="button" className={styles.xClose} onClick={onClose} aria-label={T.close} title={T.close} data-pmap="close">×</button>
       </div>
-      {(cfg.filters.length > 0 || cfg.search) && <FilterBar cfg={cfg} view={view} flt={flt} setFlt={setFlt} q={q} setQ={setQ} onReset={onReset} big host={dialogRef} T={T} />}
+      {(cfg.filters.length > 0 || cfg.search || fav) && <FilterBar cfg={cfg} view={view} flt={flt} setFlt={setFlt} q={q} setQ={setQ} onReset={onReset} big host={dialogRef} T={T} fav={fav} />}
       <div className={styles.xBody}>
         <div className={styles.xMap}>
           <MapCanvas cfg={cfg} T={T} items={view.list} byId={byId} selId={sel} initial={initial.current} focus={focus} fitSig={view.sig}
-            onPick={(id) => pick(id, 'map')} onCluster={(ids) => { setSpot(ids); setSel(null); setZoomed(false); toTop() }} wheel big />
-          <CountPill cfg={cfg} view={view} total={items.length} onClick={() => { setSpot(null); toList() }} T={T} />
+            onPick={(id) => pick(id, 'map')} onCluster={(ids) => { setSpot(ids); setSel(null); setZoomed(false); toTop() }} wheel big
+            saved={fav ? fav.set : null} savedSig={savedSig} />
+          <CountPill cfg={cfg} view={view} total={items.length} onClick={() => { setSpot(null); toList() }} T={T} fav={fav} />
         </div>
         <aside className={styles.xPanel} ref={panelRef} aria-label={it ? it.title : T.list} data-pmap="panel">
           {it ? (
@@ -801,6 +962,12 @@ function Explorer({ cfg, T, cat, view, flt, setFlt, q, setQ, sort, setSort, onRe
                 <button type="button" className={styles.back} onClick={toList} data-pmap="back">{spot ? T.backSpot(list.length) : filtered ? T.backMatch(view.list.length) : T.backAll(items.length)}</button>
                 {tags.map((t, i) => <span key={i} className={styles.badge} style={{ '--c': toneColor(t.tone, it) }}>{t.text}</span>)}
                 {dd && <span className={styles.badge} style={{ '--c': it._color }}>{dd}</span>}
+                {fav && (
+                  <button type="button" className={cx(styles.save, fav.set.has(it.id) && styles.saveOn)} aria-pressed={fav.set.has(it.id)}
+                    title={fav.mode === 'local' ? T.savedWhere.local : T.savedWhere.server} onClick={() => { held.current = it.id; fav.toggle(it.id) }} data-pmap="save-detail">
+                    {HEART}<span>{fav.set.has(it.id) ? T.saved : T.save}</span>
+                  </button>
+                )}
               </div>
               <div className={styles.viewer}>
                 {cur
@@ -845,13 +1012,14 @@ function Explorer({ cfg, T, cat, view, flt, setFlt, q, setQ, sort, setSort, onRe
                 <span>
                   {spot
                     ? <>{T.spot(list.length)} <button type="button" className={styles.linkBtn} onClick={() => setSpot(null)}>{filtered ? T.showMatching(view.list.length) : T.showAll(items.length)}</button></>
+                    : fav && fav.only && !view.active ? T.savedLine(view.list.length, items.length)
                     : filtered ? T.matching(view.list.length, items.length) : <>{T.n(items.length)} <em>{T.pick}</em></>}
                 </span>
                 <SortSelect cfg={cfg} sort={sort} setSort={setSort} T={T} />
               </div>
-              {!list.length && <div className={styles.empty}>{T.empty} <button type="button" className={styles.linkBtn} onClick={onReset}>{T.resetFilters}</button></div>}
+              {!list.length && <Empty T={T} fav={fav} onReset={onReset} />}
               <div className={styles.lvGrid} role="list" aria-label={T.list}>
-                {list.map((x) => <div role="listitem" key={x.id}><Card x={x} cfg={cfg} T={T} big onClick={() => pick(x.id, 'list')} /></div>)}
+                {list.map((x) => <div role="listitem" key={x.id} className={styles.cardWrap}><Card x={x} cfg={cfg} T={T} big onClick={() => pick(x.id, 'list')} /><SaveHeart x={x} fav={fav} T={T} /></div>)}
               </div>
             </div>
           )}
@@ -899,38 +1067,49 @@ export function PlaceMap(props) {
     const saved = readSaved(storeKey)
     return saved && cfg.sorts.some((o) => o.id === saved.sort) ? saved.sort : cfg.defaultSort
   })
+  const [savedOnly, setSavedOnly] = useState(() => { const saved = readSaved(storeKey); return !!(cfg.favorites && saved && saved.saved) })
   useEffect(() => {
-    try { window.sessionStorage.setItem(storeKey, JSON.stringify({ f: flt, sort })) } catch (e) { /* storage full or blocked */ }
-  }, [flt, sort, storeKey])
+    try { window.sessionStorage.setItem(storeKey, JSON.stringify({ f: flt, sort, saved: savedOnly })) } catch (e) { /* storage full or blocked */ }
+  }, [flt, sort, savedOnly, storeKey])
 
-  const view = useView(cfg, flt, q, sort)
-  const reset = () => { setFlt({}); setQ('') }
+  // The saved list (hearts): fav is what the chip, the cards, the pins and the full-screen view need of it.
+  const store = useSavedStore(cfg)
+  const savedSig = store ? `${store.version}:${store.ids.join('|')}` : ''
+  const savedIds = useMemo(() => new Set(store ? store.ids : []), [store, savedSig])
+  const fav = store ? {
+    set: savedIds, count: cat.items.reduce((n, x) => n + (savedIds.has(x.id) ? 1 : 0), 0), only: savedOnly, setOnly: setSavedOnly,
+    mode: store.mode, toggle: (id) => savedToggle(store, id), clearFilters: () => { setFlt({}); setQ('') },
+  } : null
+
+  const view = useView(cfg, flt, q, sort, !!(fav && fav.only), savedIds)
+  const reset = () => { setFlt({}); setQ(''); setSavedOnly(false) }
   const title = cfg.title || T.title
   const filtered = view.list.length !== cat.items.length
   const legendShown = cfg.legend.length > 0 || cat.hasMuted || !!cfg.legendNote
-  const hint = cfg.hint === false ? '' : [cfg.hint, T.hint, cfg.updated && T.updated(cfg.updated)].filter(Boolean).join(' ')
+  const hint = cfg.hint === false ? '' : [cfg.hint, T.hint, fav && T.hintSaved, cfg.updated && T.updated(cfg.updated)].filter(Boolean).join(' ')
 
   return (
     <div className={styles.root} data-pmap="root" style={{ '--pmap-h': `${cfg.height}px` }}>
-      {(cfg.filters.length > 0 || cfg.search) && <FilterBar cfg={cfg} view={view} flt={flt} setFlt={setFlt} q={q} setQ={setQ} onReset={reset} T={T} />}
+      {(cfg.filters.length > 0 || cfg.search || fav) && <FilterBar cfg={cfg} view={view} flt={flt} setFlt={setFlt} q={q} setQ={setQ} onReset={reset} T={T} fav={fav} />}
       <div className={styles.wrap} role="region" aria-label={T.region(title)}>
-        <MapCanvas cfg={cfg} T={T} items={view.list} byId={cat.byId} selId={null} fitSig={view.sig} onPick={(id) => show({ id })} onCluster={(ids) => show({ ids })} />
+        <MapCanvas cfg={cfg} T={T} items={view.list} byId={cat.byId} selId={null} fitSig={view.sig} onPick={(id) => show({ id })} onCluster={(ids) => show({ ids })}
+          saved={fav ? fav.set : null} savedSig={savedSig} />
         {legendShown && <div className={styles.legend}><Legend cfg={cfg} T={T} hasMuted={cat.hasMuted} note /></div>}
         <button type="button" className={styles.expand} onClick={() => show({})} data-pmap="expand">⤢ {T.expand}</button>
-        <CountPill cfg={cfg} view={view} total={cat.items.length} onClick={() => show({})} T={T} />
+        <CountPill cfg={cfg} view={view} total={cat.items.length} onClick={() => show({})} T={T} fav={fav} />
       </div>
       <div className={styles.lhead}>
-        <span>{filtered ? T.matching(view.list.length, cat.items.length) : T.totalLine(cat.items.length)}</span>
+        <span>{fav && fav.only && !view.active ? T.savedLine(view.list.length, cat.items.length) : filtered ? T.matching(view.list.length, cat.items.length) : T.totalLine(cat.items.length)}</span>
         <SortSelect cfg={cfg} sort={sort} setSort={setSort} T={T} />
       </div>
-      {!view.list.length && <div className={styles.empty}>{T.empty} <button type="button" className={styles.linkBtn} onClick={reset}>{T.resetFilters}</button></div>}
+      {!view.list.length && <Empty T={T} fav={fav} onReset={reset} />}
       <div className={styles.list} role="list" aria-label={T.list}>
-        {view.list.map((x) => <div role="listitem" key={x.id} className={styles.li}><Card x={x} cfg={cfg} T={T} onClick={() => show({ id: x.id })} /></div>)}
+        {view.list.map((x) => <div role="listitem" key={x.id} className={styles.li}><Card x={x} cfg={cfg} T={T} onClick={() => show({ id: x.id })} /><SaveHeart x={x} fav={fav} T={T} /></div>)}
       </div>
       {hint && <p className={styles.hint}>{hint}</p>}
       {open && typeof document !== 'undefined' && (
         <Explorer key={open.t} cfg={cfg} T={T} cat={cat} view={view} flt={flt} setFlt={setFlt} q={q} setQ={setQ} sort={sort} setSort={setSort}
-          onReset={reset} open={open} onClose={() => setOpen(null)} />
+          onReset={reset} open={open} onClose={() => setOpen(null)} fav={fav} savedSig={savedSig} />
       )}
     </div>
   )
