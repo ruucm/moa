@@ -382,9 +382,10 @@ function useSavedStore(cfg) {
   return s
 }
 
-// The heart on a card: a button of its own, laid over the corner of the card's photo.
+// The heart on a card: a button of its own, laid over the corner of the card's photo. A place with `favorite: false`
+// (a landmark, such as the venue the places are around) has none.
 function SaveHeart({ x, fav, T }) {
-  if (!fav) return null
+  if (!fav || x.favorite === false) return null
   const on = fav.set.has(x.id)
   return (
     <button type="button" className={cx(styles.heart, on && styles.heartOn)} aria-pressed={on} aria-label={T.saveThis(x.title)}
@@ -962,7 +963,7 @@ function Explorer({ cfg, T, cat, view, flt, setFlt, q, setQ, sort, setSort, onRe
                 <button type="button" className={styles.back} onClick={toList} data-pmap="back">{spot ? T.backSpot(list.length) : filtered ? T.backMatch(view.list.length) : T.backAll(items.length)}</button>
                 {tags.map((t, i) => <span key={i} className={styles.badge} style={{ '--c': toneColor(t.tone, it) }}>{t.text}</span>)}
                 {dd && <span className={styles.badge} style={{ '--c': it._color }}>{dd}</span>}
-                {fav && (
+                {fav && it.favorite !== false && (
                   <button type="button" className={cx(styles.save, fav.set.has(it.id) && styles.saveOn)} aria-pressed={fav.set.has(it.id)}
                     title={fav.mode === 'local' ? T.savedWhere.local : T.savedWhere.server} onClick={() => { held.current = it.id; fav.toggle(it.id) }} data-pmap="save-detail">
                     {HEART}<span>{fav.set.has(it.id) ? T.saved : T.save}</span>
