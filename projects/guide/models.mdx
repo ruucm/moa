@@ -1,0 +1,123 @@
+export const title = '3D models'
+export const group = 'Guide'
+export const order = 5
+export const date = '2026-12-27'
+
+import demo from './models-demo.json'
+
+# 3D models
+
+`<Model3D>` puts a 3D model in the page for the reader to turn — a part, a product, a cutaway of a
+machine. Dragging turns it, the wheel or a pinch zooms, and a button opens it full screen. The page can
+name views (buttons that fly the camera to a spot), parts (buttons that hide and show pieces of the
+model, to take a cover off and look inside) and labels (numbered points on the model, listed under it).
+The file is a glTF binary, `.glb`. The model on this page is a small example.
+
+<Updated at="2026-12-27 · Model3D" />
+
+## Views, parts and labels
+
+<Model3D src={demo.src} title="Hot end of a 3D printer" views={demo.views} parts={demo.parts} labels={demo.labels}
+  cap="An example model. Hide the heat sink to see the tube inside, or pick a number in the list." />
+
+## Only a file
+
+With nothing but `src`, the view fits the whole model and looks at its front from a little to the right
+and above. `az` and `el` turn that first look, and `ratio` shapes the box.
+
+<Model3D src={demo.src} title="The same model from behind" ratio="16/9" az={150} el={25} />
+
+## Writing it
+
+Put the `.glb` in `public/<slug>/`, like a picture, and point `src` at it:
+
+```mdx
+<Model3D src="/my-project/bracket.glb" title="Wall bracket" cap="Version 3, with the cable slot."
+  views={[{ label: 'Whole' }, { label: 'Cable slot', az: -30, el: 10, at: [0, 12, 8], span: 20 }]}
+  parts={[{ label: 'Cover', nodes: ['cover'] }]}
+  labels={[{ title: 'Cable slot', sub: '6 mm wide', at: [0, 12, 8], tone: 'accent', node: 'body' }]} />
+```
+
+For a model with many labels, write the views, parts and labels as JSON next to the page and import it —
+saving that file refreshes open pages, like the document itself:
+
+```mdx
+import pump from '../src/pump.json'
+
+<Model3D src="/my-project/pump.glb" title="Pump" views={pump.views} parts={pump.parts} labels={pump.labels} />
+```
+
+| Prop | What it does |
+|---|---|
+| `src` | The `.glb` file: a path under `public/`, or a URL. |
+| `title` | The model's name — the heading of the full-screen view, and what a screen reader hears. |
+| `cap` | A caption under the model. |
+| `alt` | What the model shows, for screen readers, when the title is not enough. |
+| `ratio` | The box's width to height: `'4/3'` by default; `'16/9'`, `'1/1'`, `'3/4'`. |
+| `az`, `el` | The first look, in degrees. `az` 0 faces the front and grows towards the model's right; `el` lifts the camera. 30 and 15 by default. |
+| `views` | `[{ label, az, el, at, span }]` — see "Views". |
+| `parts` | `[{ label, nodes, hidden }]` — see "Parts". |
+| `labels` | `[{ title, sub, at, tone, node, view }]` — see "Labels". |
+| `up` | `'z'` for a file whose up axis is Z, as CAD and 3D-printing files often are. `'y'` by default, as glTF has it. |
+| `autoRotate` | Turns the model slowly until the reader touches it; left still when the reader's system asks for less motion. |
+| `poster` | A picture shown in the box until the model has loaded. |
+| `background` | A CSS colour behind the model, in place of the page's own surface. |
+| `exposure` | Brightness: 1 by default, from 0.2 to 3. |
+| `locale` | `'en'` (default) or `'ko'` — the component's own words. |
+
+## Views
+
+A view is a button above the model that flies the camera to a spot. The first view is also where the
+model starts and where Reset returns to.
+
+| Field | What it does |
+|---|---|
+| `label` | The button's text. |
+| `az`, `el` | The direction to look from, as for the props. Left out, the model's first look. |
+| `at` | The point to look at, `[x, y, z]` in the file's own units and axes. Left out, the middle of the model. |
+| `span` | How much of the model the view shows from top to bottom, in the file's units — 20 shows a 20 mm tall area of a model drawn in millimetres. Left out, the whole model fits. |
+
+A view of `{ label: 'Whole' }` alone is the whole model from the first look.
+
+## Parts
+
+A part is a button that hides and shows nodes of the file by name, so the reader can take a cover off.
+`nodes` lists the names; hiding a node hides everything under it. `hidden: true` starts the part hidden.
+Give the pieces names when the model is exported — in Blender the object names become the node names.
+
+## Labels
+
+A label is a numbered point on the model, with its line in the list under it. Picking a number, on the
+model or in the list, shows the label's text at the point. A point behind the model fades, so the
+numbers that show are the ones in sight. The pin button over the model hides the numbers.
+
+| Field | What it does |
+|---|---|
+| `title`, `sub` | The label's name and a second line. |
+| `at` | Where the point is, `[x, y, z]` in the file's own units and axes. |
+| `tone` | Its colour: `accent`, `info`, `success`, `warning`, `danger` or `muted`. |
+| `node` | The node the point sits on. When a part hides that node, the point goes with it. |
+| `view` | A view (`{ az, el, at, span }`) the camera flies to when the label is picked. |
+
+## Keys and touch
+
+Dragging turns the model, a right drag or two fingers move it, and the wheel or a pinch zooms. On a
+page that scrolls, the wheel zooms only after a click on the model, or with Ctrl held — so scrolling
+past a model does not get stuck in it. With the model focused, the arrow keys turn it, + and − zoom and
+0 or Home returns to the first view. In the full-screen view Esc closes it, and the model keeps the
+view it had.
+
+## The file
+
+`.glb` is the binary form of glTF, which Blender, most CAD tools and Python's `trimesh` write. glTF is
+Y up with the front towards +Z; for a Z-up file pass `up="z"`. Colours, metalness and roughness come
+from the file's materials, and metals reflect a soft built-in room, so nothing else has to ship with
+the model. Draco, meshopt and KTX2 compressed files are not read: export plain `.glb`.
+
+Keep the file small: the reader downloads all of it. A model of 100,000 triangles is about 2 MB and
+turns smoothly on a phone; simplify a scan or a CAD export before it goes much past that.
+
+three.js r188 draws the model and ships with moa in `components/report/vendor/`, so shared links show
+models with nothing to set up. It loads, with the model, when the viewer comes near the screen.
+
+<FooterNote>The example model is a few boxes and cylinders, embedded in `projects/guide/models-demo.json` so this page works in a fresh clone. A real page keeps its `.glb` in `public/`.</FooterNote>

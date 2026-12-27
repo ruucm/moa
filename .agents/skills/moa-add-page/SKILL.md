@@ -1,6 +1,6 @@
 ---
 name: moa-add-page
-description: Write a new MDX report page into a project on the local MOA hub (default port 5001) — front-matter exports, sidebar group/order, the built-in shared components (Stats, DataTable, Checks, Issues, Timeline, Progress, Callout, Badge, Lessons, Rules, MediaGrid), slide decks (Deck, Slide) and maps of places (PlaceMap), media placement, and mobile-safe layout. Use when asked to add a page/report/doc to moa or the hub (모아에 문서·리포트·페이지 추가), to make slides or a presentation in moa (슬라이드·발표 자료), to put places on a map — listings, restaurants, a trip (지도·매물 지도·맛집 지도·여행 지도), to write up results as an mdx report, or to update an existing hub document.
+description: Write a new MDX report page into a project on the local MOA hub (default port 5001) — front-matter exports, sidebar group/order, the built-in shared components (Stats, DataTable, Checks, Issues, Timeline, Progress, Callout, Badge, Lessons, Rules, MediaGrid), slide decks (Deck, Slide), maps of places (PlaceMap) and 3D models to turn (Model3D), media placement, and mobile-safe layout. Use when asked to add a page/report/doc to moa or the hub (모아에 문서·리포트·페이지 추가), to make slides or a presentation in moa (슬라이드·발표 자료), to put places on a map — listings, restaurants, a trip (지도·매물 지도·맛집 지도·여행 지도), to write up results as an mdx report, or to update an existing hub document.
 ---
 
 # Add a document (.mdx) to the MOA hub
@@ -138,6 +138,25 @@ map library or key to set up:
   counts a date from today). A pin or a card opens a full-screen view with the place's photos, `info` rows, `note` and `links`
 - For a big map, write the data as JSON next to the page (`../src/places.json`) and `import` it
 - Full reference and live examples: `projects/guide/maps.mdx` (`/p/guide/maps`)
+
+### 3D models (`Model3D`)
+
+When asked to show a 3D model the reader can turn (3D 모델 · 돌려 보기 · 단면), save it as a glTF binary in
+`public/<slug>/` and give `<Model3D>` the path; there is no library to set up:
+
+```mdx
+<Model3D src="/<slug>/pump.glb" title="Pump" locale="ko" ratio="4/3"
+  views={[{ label: 'Whole' }, { label: 'Inlet', az: -30, el: 10, at: [0, 12, 8], span: 20 }]}
+  parts={[{ label: 'Cover', nodes: ['cover'] }]}
+  labels={[{ title: 'Inlet', sub: '6 mm', at: [0, 12, 8], tone: 'accent', node: 'body' }]} />
+```
+
+- The file is `.glb`, Y up with the front towards +Z (`up="z"` for a Z-up CAD or print file), plain — not Draco or
+  meshopt. Keep it near 100,000 triangles (about 2 MB) or less; node names in the file are what `parts` hide
+- `views` fly the camera (`at` = the point to look at, `span` = how tall an area to show, both in the file's units);
+  the first view is where the model starts. `labels` are numbered points with a list under the model
+- `locale: 'ko'` puts the component's own words in Korean. For many labels, keep them in `../src/<name>.json`
+- Full reference and a live example: `projects/guide/models.mdx` (`/p/guide/models`)
 Markdown tables (GFM) work too, and tables are automatically wrapped in a horizontal scroll box.
 
 ## Project-local components

@@ -393,7 +393,7 @@ page sticks under the strip with `top: var(--moa-tabs-h)` (0 without the strip).
 
 `Stats` `DataTable` `Checks` `Issues` `Timeline` `Progress` `Callout` `Badge` `Lessons`
 `Rules` `Figure` `MediaGrid` `Updated` `FooterNote` — for slide decks `Deck` `Slide` `Notes`
-`SlideGrid` `SlideChecklist` — and for maps `PlaceMap`
+`SlideGrid` `SlideChecklist` — for maps `PlaceMap` — and for 3D models `Model3D`
 
 Implementation: `components/shared.jsx` · usage with live examples:
 `projects/guide/components.mdx` (in the browser: `/p/guide/components`)
@@ -414,6 +414,15 @@ Implementation: `components/shared.jsx` · usage with live examples:
   to the page, imported. Data, filters and keys: `projects/guide/maps.mdx` (`/p/guide/maps`) ·
   implementation `components/report/map.jsx`. Leaflet 1.9.4 ships in `components/report/vendor/`, so a
   shared link shows the map too; the tiles are OpenStreetMap's (`tiles` points elsewhere).
+
+- **3D models** — `<Model3D src="/<slug>/part.glb" />` puts a glTF binary in the page for the reader to
+  turn: drag turns it, the wheel or a pinch zooms, a button opens it full screen (Esc closes it).
+  `views` are buttons that fly the camera to a spot, `parts` hide and show named nodes of the file —
+  take a cover off to see inside — and `labels` are numbered points listed under the model. The `.glb`
+  goes in `public/<slug>/` like a picture (Y up; `up="z"` for a Z-up file; plain, not Draco). Props and a
+  live example: `projects/guide/models.mdx` (`/p/guide/models`) · implementation
+  `components/report/model3d.jsx`. three.js r188 ships in `components/report/vendor/` and loads only on
+  a page that shows a model, so a shared link shows it too.
 
 - **Images are click-to-zoom** — `Figure`, `MediaGrid` and Markdown `![]()` images all open the
   same viewer (`components/report/lightbox.jsx`); every image on the page is one gallery, so

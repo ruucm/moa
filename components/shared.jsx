@@ -9,5 +9,7 @@ export {
 export { Deck, Slide, Notes, SlideGrid, SlideChecklist } from './report/deck.jsx'
 // Places on a map — pins, filter chips, a sorted list and a full-screen view with photos.
 export { PlaceMap } from './report/map.jsx'
+// A 3D model the reader turns, zooms and takes apart — views, parts and numbered labels come from the page.
+export { Model3D } from './report/model3d.jsx'
 // Every image in a document is click-to-zoom, including plain Markdown ones.
 export { ZoomableImage as img } from './report/lightbox.jsx'

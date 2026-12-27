@@ -166,6 +166,19 @@ tags, filter chips, a sorted card list and a full-screen view with each place's 
 }} />
 ```
 
+## Model3D — A 3D Model to Turn
+
+`<Model3D>` puts a `.glb` model in the page: the reader drags to turn it, zooms, and opens it full
+screen. Views fly the camera to a spot, parts hide and show pieces of the model, and labels are
+numbered points listed under it. See [3D models](/p/guide/models) for the props and a live example.
+
+```mdx
+<Model3D src="/my-project/bracket.glb" title="Wall bracket"
+  views={[{ label: 'Whole' }, { label: 'Cable slot', az: -30, el: 10, at: [0, 12, 8], span: 20 }]}
+  parts={[{ label: 'Cover', nodes: ['cover'] }]}
+  labels={[{ title: 'Cable slot', sub: '6 mm wide', at: [0, 12, 8], tone: 'accent' }]} />
+```
+
 ## Images in Markdown
 
 `![caption](/my-project/still-01.png)` is click-to-zoom too — the alt text becomes the viewer
