@@ -12,7 +12,9 @@ export async function login(page, email = 'review@moa.example') {
   const cached = sessions[email]
   if (cached?.length && cached.every(cookie => cookie.expires > Date.now() / 1000 + 60)) {
     await page.context().addCookies(cached)
-    return
+    if ((await page.request.get('/api/me')).ok()) return
+    // Disabling an account ends its sessions for good, also after it is enabled again.
+    await page.context().clearCookies({ name: 'moa_user' })
   }
   const response = await page.request.post('/api/login', { data: { email, password: reviewPassword } })
   expect(response.ok(), `fixture login: ${response.status()}`).toBeTruthy()

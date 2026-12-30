@@ -35,23 +35,43 @@ http {
     default "";
     ~^/api/(login|signup|reset-password)/?$ $binary_remote_addr;
   }
+  # Pages and APIs, and files, are counted apart: one page may load several hundred images at once, which a single
+  # limit would refuse. Files still need a login or a share cookie.
+  map $uri $file_ip {
+    default "";
+    ~^/(?!api/|p/|s/|join/|reset/).*\.[A-Za-z0-9]+$ $binary_remote_addr;
+  }
+  map $file_ip $page_ip {
+    default "";
+    "" $binary_remote_addr;
+  }
   limit_req_zone $signin_ip zone=signin:2m rate=10r/m;
-  limit_req_zone $binary_remote_addr zone=requests:10m rate=60r/s;
+  limit_req_zone $page_ip zone=pages:10m rate=60r/s;
+  limit_req_zone $file_ip zone=files:10m rate=600r/s;
   limit_req_status 429;
   limit_conn_zone $binary_remote_addr zone=connections:4m;
   limit_conn_status 429;
-  # Compatibility endpoint, not an HTTP proxy. Pass only opaque share links.
+  # Pages and APIs are never stored. Files may stay in that browser, but it must ask again each time — so a login or a
+  # link that ended stops them too — and an unchanged one is answered with 304. Build files have hashed names.
+  map "$status:$uri" $cache_policy {
+    default "private, no-store";
+    "~^(200|206|304):/_next/static/" "public, max-age=31536000, immutable";
+    "~^(200|206|304):/(?!_next/|api/|p/|s/|join/|reset/).*\.[A-Za-z0-9]+$" "private, no-cache";
+  }
+  # Compatibility endpoint for links given out before HTTPS, not an HTTP proxy: it sends a browser to the same page on
+  # the HTTPS origin and answers nothing itself.
   server {
     listen 6001 default_server;
     server_name _;
     add_header Referrer-Policy no-referrer always;
     add_header Cache-Control "no-store" always;
-    limit_req zone=requests burst=60 nodelay;
-    location ~ "^/s/(?<shared_id>[A-Za-z0-9_-]{8,128})/?$" {
+    limit_req zone=pages burst=60 nodelay;
+    limit_req zone=files burst=60 nodelay;
+    location ~ ^/(api|_next)(/|$) { return 404; }
+    location / {
       if ($request_method !~ ^(GET|HEAD)$) { return 405; }
-      return 302 https://moa.example.org/s/$shared_id;
+      return 302 https://moa.example.org$request_uri;
     }
-    location / { return 404; }
   }
   server {
     listen 8443 ssl default_server;
@@ -71,10 +91,11 @@ http {
     add_header Referrer-Policy no-referrer always;
     add_header Permissions-Policy "camera=(),microphone=(),geolocation=()" always;
     add_header X-Robots-Tag "noindex, nofollow, noarchive" always;
-    add_header Cache-Control "private, no-store" always;
+    add_header Cache-Control $cache_policy always;
     proxy_hide_header Cache-Control;
     limit_req zone=signin burst=6 nodelay;
-    limit_req zone=requests burst=150 nodelay;
+    limit_req zone=pages burst=150 nodelay;
+    limit_req zone=files burst=3000 nodelay;
     limit_conn connections 80;
 
     location ~ ^/api/(login|signup|reset-password)/?$ {

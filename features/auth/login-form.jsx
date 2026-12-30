@@ -36,7 +36,7 @@ export default function LoginForm() {
       const response = await fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(mode === 'team' ? { email: email.trim(), password, code } : { password, code }),
+        body: JSON.stringify({ ...(mode === 'team' && { email: email.trim() }), password, ...(needsCode && { code }) }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {

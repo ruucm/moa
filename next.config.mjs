@@ -16,8 +16,12 @@ export default {
   // instead of bundling it into the server build
   serverExternalPackages: ['esbuild', '@mdx-js/esbuild'],
   async rewrites() {
-    return PROXIES.map(([key, port]) => (
-      { source: `/${key}/:path*`, destination: `http://127.0.0.1:${port}/:path*` }
-    ))
+    return {
+      afterFiles: PROXIES.map(([key, port]) => (
+        { source: `/${key}/:path*`, destination: `http://127.0.0.1:${port}/:path*` }
+      )),
+      // Whatever nothing else answered — media added to public/ since the server started (lib/media.mjs), or a 404
+      fallback: [{ source: '/:path*', destination: '/api/media/:path*' }],
+    }
   },
 }

@@ -377,6 +377,7 @@ page sticks under the strip with `top: var(--moa-tabs-h)` (0 without the strip).
    - Project-local components live next to the docs (`../src/*.jsx`, relative import) —
      the only dependency available is `react` (no other npm imports)
 3. **Media**: put files in `public/<slug>/` and reference them as `/<slug>/<file>` absolute paths
+   — a new or changed file is served at once, in production too (`lib/media.mjs`)
 4. **Mobile**: fixed px minimums in inline grid/flex styles push the page sideways on
    phones (viewport 390px, content 350px).
    `minmax(380px, …)` → `minmax(min(380px, 100%), 1fr)` ·
