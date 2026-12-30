@@ -10,9 +10,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 5001 -H 0.0.0.0",
+    "dev": "next dev -p 5001 -H 127.0.0.1",
     "build": "next build",
-    "start": "next start -p 5001 -H 0.0.0.0",
+    "start:secure": "node scripts/secure-server.mjs",
+    "start": "next start -p 5001 -H 127.0.0.1",
     "set-password": "node scripts/set-password.mjs",
     "add-user": "node scripts/add-user.mjs",
     "dev:review": "node scripts/review-server.mjs",
@@ -24,11 +25,16 @@
     "@mdx-js/react": "^3.1.1",
     "esbuild": "^0.28.2",
     "lucide-react": "^1.46.0",
-    "next": "^15.5.23",
+    "next": "^15.5.31",
+    "otpauth": "9.6.0",
+    "qrcode": "1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "remark-gfm": "^4.0.1",
     "@radix-ui/react-dialog": "^1.1.23"
+  },
+  "overrides": {
+    "next": { "postcss": "8.5.35" }
   },
   "allowScripts": {
     "esbuild@0.28.2": true

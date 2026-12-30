@@ -6,16 +6,10 @@ import { findReset, resetPassword } from '../../../lib/users.mjs'
 import { userSetCookie, SECRET } from '../../../lib/auth.mjs'
 import { j } from '../../../lib/api.mjs'
 
-const attempts = new Map() // ip → [timestamps]
-const limited = (req) => {
-  const ip = req.headers.get('x-forwarded-for') || 'local'
-  const now = Date.now()
-  const recent = (attempts.get(ip) || []).filter((t) => now - t < 60000)
-  if (recent.length >= 10) return true
-  recent.push(now)
-  attempts.set(ip, recent)
-  return false
-}
+import { required } from '../../../lib/admin-mfa.mjs'
+import { clientIP, throttle } from '../../../lib/signin.mjs'
+
+const limited = req => throttle('reset-password:' + clientIP(req), 10)
 
 export async function GET(req) {
   if (limited(req)) return j({ error: 'Too many attempts — try again in a minute.' }, 429)
@@ -33,6 +27,8 @@ export async function POST(req) {
   if (found.error) return j({ error: found.error }, 403)
   const r = resetPassword(String(token), password)
   if (r.error) return j({ error: r.error }, 400)
+  // Changing a password does not satisfy an administrator's second factor.
+  if (required() && r.user.role === 'admin') return j({ok: true, requireLogin: true})
   return new Response(JSON.stringify({ ok: true, role: r.user.role, name: r.user.name }), {
     status: 200,
     headers: { 'Content-Type': 'application/json', 'Set-Cookie': userSetCookie(r.user) },

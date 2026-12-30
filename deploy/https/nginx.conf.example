@@ -1,0 +1,86 @@
+# Standalone nginx configuration. Replace the sample host, ports and
+# absolute certificate paths; start with nginx -p /private/prefix/ -c /path/to/nginx.conf
+worker_processes 2;
+pid run/nginx.pid;
+error_log logs/error.log crit;
+events { worker_connections 2048; }
+http {
+  server_tokens off;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  client_body_temp_path tmp/client;
+  proxy_temp_path tmp/proxy;
+  fastcgi_temp_path tmp/fastcgi;
+  uwsgi_temp_path tmp/uwsgi;
+  scgi_temp_path tmp/scgi;
+  client_header_timeout 10s;
+  client_body_timeout 30s;
+  keepalive_timeout 30s;
+  send_timeout 60s;
+  client_max_body_size 16m;
+  # Never record request lines, token paths, query strings, cookies or referrers.
+  map $uri $audit_route {
+    default other;
+    ~^/s/ share;
+    ~^/(join|reset)/ account_link;
+    ~^/p/ document;
+    ~^/_next/ static;
+    ~^/api/(login|logout|signup|reset-password|users|share|chat|trigger|doc|projects|session)(/|$) $1;
+    ~^/api/ api;
+    /login login_page;
+    / home;
+  }
+  log_format audit escape=json '{"time":"$time_iso8601","ip":"$remote_addr","method":"$request_method","route":"$audit_route","status":$status,"bytes":$body_bytes_sent}';
+  access_log logs/access.log audit;
+  map $uri $signin_ip {
+    default "";
+    ~^/api/(login|signup|reset-password)/?$ $binary_remote_addr;
+  }
+  limit_req_zone $signin_ip zone=signin:2m rate=10r/m;
+  limit_req_zone $binary_remote_addr zone=requests:10m rate=60r/s;
+  limit_req_status 429;
+  limit_conn_zone $binary_remote_addr zone=connections:4m;
+  limit_conn_status 429;
+  # Compatibility endpoint, not an HTTP proxy. Pass only opaque share links.
+  server {
+    listen 6001 default_server;
+    server_name _;
+    add_header Referrer-Policy no-referrer always;
+    add_header Cache-Control "no-store" always;
+    limit_req zone=requests burst=60 nodelay;
+    location ~ "^/s/(?<shared_id>[A-Za-z0-9_-]{8,128})/?$" {
+      if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+      return 302 https://moa.example.org/s/$shared_id;
+    }
+    location / { return 404; }
+  }
+  server {
+    listen 8443 ssl default_server;
+    ssl_reject_handshake on;
+  }
+  server {
+    listen 8443 ssl;
+    server_name moa.example.org;
+    ssl_certificate /private/cert/fullchain.pem;
+    ssl_certificate_key /private/cert/privkey.pem;
+    ssl_session_tickets off;
+    if ($host != moa.example.org) { return 421; }
+    add_header Strict-Transport-Security "max-age=2592000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Permissions-Policy "camera=(),microphone=(),geolocation=()" always;
+    add_header X-Robots-Tag "noindex, nofollow, noarchive" always;
+    add_header Cache-Control "private, no-store" always;
+    proxy_hide_header Cache-Control;
+    limit_req zone=signin burst=6 nodelay;
+    limit_req zone=requests burst=150 nodelay;
+    limit_conn connections 80;
+
+    location ~ ^/api/(login|signup|reset-password)/?$ {
+      client_max_body_size 16k;
+      include moa-proxy.inc;
+    }
+    location / { include moa-proxy.inc; }
+  }
+}

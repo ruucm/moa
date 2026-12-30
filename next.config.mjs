@@ -11,6 +11,7 @@ const PROXIES = (process.env.MOA_PROXIES || '')
 export default {
   // Hide the dev-mode Next.js indicator in the bottom corner
   devIndicators: false,
+  poweredByHeader: false,
   // The MDX bundler (esbuild) ships native binaries — load it from node_modules
   // instead of bundling it into the server build
   serverExternalPackages: ['esbuild', '@mdx-js/esbuild'],

@@ -49,7 +49,7 @@ export default function JoinForm({ token }) {
         setBusy(false)
         return
       }
-      window.location.assign('/')
+      window.location.assign(data.requireLogin ? '/login' : '/')
     } catch {
       setMessage('Could not connect to the server. Please try again shortly.')
       setBusy(false)

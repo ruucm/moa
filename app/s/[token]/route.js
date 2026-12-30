@@ -28,7 +28,6 @@ export async function GET(req, { params }) {
     // Some chat app scrapers (e.g. KakaoTalk) won't download og:image from a non-standard port (:5001 etc.) —
     // set MOA_PUBLIC_ORIGIN to a public address reachable on 80/443 and URLs are built from that.
     const base = (process.env.MOA_PUBLIC_ORIGIN || '').replace(/\/+$/, '') || `http://${host}`
-    console.log(`[share-og] token=${token} host=${host} ua=${ua.slice(0, 120)}`)
     // Some scrapers (e.g. KakaoTalk) ignore image URLs without an extension — serve as /og/thumb.jpg style
     const imgUrl = og.image ? `${base}/s/${token}/og/thumb${og.image.ext}` : null
     const TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' }

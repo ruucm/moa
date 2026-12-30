@@ -53,7 +53,7 @@ Claude Code skills ship in [`.agents/skills/`](.agents/skills).
 - **Share one doc** — tokenized link, recipient sees that doc only
 - **Team accounts** — per-project invites, admin/member roles, single-use password reset links
 - **Claude chat in the browser** — headless `claude` per project, streamed live, resumable sessions
-- **Locked by default** — password auth, safe on an open port
+- **Local by default** — use the [production HTTPS setup](deploy/https/README.md) for remote access. Never publish the development server.
 
 ## Config
 

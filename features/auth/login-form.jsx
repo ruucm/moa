@@ -9,6 +9,8 @@ export default function LoginForm() {
   const [mode, setMode] = useState('team')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [needsCode, setNeedsCode] = useState(false)
+  const [code, setCode] = useState('')
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -19,6 +21,8 @@ export default function LoginForm() {
 
   const changeMode = (nextMode) => {
     setMode(nextMode)
+    setNeedsCode(false)
+    setCode('')
     setMessage(null)
     setPassword('')
   }
@@ -32,10 +36,11 @@ export default function LoginForm() {
       const response = await fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(mode === 'team' ? { email: email.trim(), password } : { password }),
+        body: JSON.stringify(mode === 'team' ? { email: email.trim(), password, code } : { password, code }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
+        if (data.mfaRequired) { setNeedsCode(true); setCode('') }
         setMessage(data.error || 'Could not log in. Check your details and try again.')
         setBusy(false)
         return
@@ -71,8 +76,11 @@ export default function LoginForm() {
         <Field label={mode === 'team' ? 'Password' : 'Owner password'}>
           <Input key={mode} name="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password" required disabled={busy} />
         </Field>
+        {needsCode && <Field label="Authenticator code">
+          <Input name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} placeholder="6-digit code" autoFocus required disabled={busy} />
+        </Field>}
         {message && <InlineAlert tone="danger">{message}</InlineAlert>}
-        <Button type="submit" variant="primary" loading={busy} disabled={!password || (mode === 'team' && !email.trim())} className={styles.submit}>Log in<Icon name="arrow-right" size={18} /></Button>
+        <Button type="submit" variant="primary" loading={busy} disabled={!password || (needsCode && code.length !== 6) || (mode === 'team' && !email.trim())} className={styles.submit}>Log in<Icon name="arrow-right" size={18} /></Button>
         <p className={styles.help}>Open shared documents directly from their links.<br />Need a team account? Ask an admin for an invitation.</p>
       </form>
     </AuthLayout>

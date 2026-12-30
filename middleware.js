@@ -104,7 +104,16 @@ const shareAllows = (scope, p) => {
 }
 
 export async function middleware(req) {
-  if (process.env.MOA_NO_AUTH === '1') return NextResponse.next()
+  if (process.env.MOA_HTTPS_ONLY === '1') {
+    const origin = process.env.MOA_PUBLIC_ORIGIN
+    if (!origin || !origin.startsWith('https://') || process.env.MOA_NO_AUTH === '1')
+      return new NextResponse('Secure mode is not configured', { status: 503 })
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      const sender = req.headers.get('origin')
+      if (sender !== origin || req.headers.get('sec-fetch-site') === 'cross-site')
+        return new NextResponse('Untrusted origin', { status: 403 })
+    }
+  } else if (process.env.MOA_NO_AUTH === '1') return NextResponse.next()
   const p = req.nextUrl.pathname
   if (hasDotSegment(p)) return new NextResponse('Bad request', { status: 400 })
   if (p.startsWith('/_next/')) return NextResponse.next() // build assets — app code, not content
@@ -113,7 +122,7 @@ export async function middleware(req) {
   if (!process.env.MOA_SECRET) {
     // Auth not configured = everything locked (the login page explains how to set it up)
     if (p.startsWith('/api/')) return NextResponse.json({ error: 'Auth not configured — run scripts/set-password.mjs.' }, { status: 503 })
-    return NextResponse.redirect(new URL('/login', req.url))
+    return NextResponse.redirect(new URL('/login', process.env.MOA_HTTPS_ONLY === '1' ? process.env.MOA_PUBLIC_ORIGIN : req.url))
   }
 
   if (await isOwner(req)) return NextResponse.next()
@@ -129,7 +138,7 @@ export async function middleware(req) {
 
   const wantsHtml = (req.headers.get('accept') || '').includes('text/html')
   if (wantsHtml && !p.startsWith('/api/')) {
-    const url = new URL('/login', req.url)
+    const url = new URL('/login', process.env.MOA_HTTPS_ONLY === '1' ? process.env.MOA_PUBLIC_ORIGIN : req.url)
     url.searchParams.set('next', p)
     return NextResponse.redirect(url)
   }

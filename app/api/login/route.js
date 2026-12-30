@@ -4,37 +4,43 @@ import { verifyPassword, ownerSetCookie, userSetCookie, PASSWORD_HASH, SECRET } 
 import { verifyUser } from '../../../lib/users.mjs'
 import { j } from '../../../lib/api.mjs'
 
-const attempts = new Map() // ip → [timestamps]
+import { acceptCode, required } from '../../../lib/admin-mfa.mjs'
+import { audit, clientIP, principal, throttle } from '../../../lib/signin.mjs'
 
 export async function POST(req) {
-  if (!SECRET)
-    return j({ error: 'Auth is not configured — run `node scripts/set-password.mjs` on the server.' }, 503)
-  const ip = req.headers.get('x-forwarded-for') || 'local'
-  const now = Date.now()
-  const recent = (attempts.get(ip) || []).filter((t) => now - t < 60000)
-  if (recent.length >= 5) return j({ error: 'Too many attempts — try again in a minute.' }, 429)
-  recent.push(now)
-  attempts.set(ip, recent)
-
-  const { email, password } = await req.json().catch(() => ({}))
-  if (!password) return j({ error: 'Please enter a password.' }, 400)
-
-  if (email) {
-    const user = verifyUser(email, password)
-    if (user)
-      return new Response(JSON.stringify({ ok: true, role: user.role, name: user.name }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json', 'Set-Cookie': userSetCookie(user) },
-      })
-    // Even without an account, the owner password still works — fall through so browser email autofill doesn't lock people out
+  if (!SECRET) return j({error: 'Auth is not configured on this server.'}, 503)
+  const ip = clientIP(req)
+  const limited = (subject) => {
+    audit('login.throttled', ip, subject)
+    return Response.json({error: 'Too many attempts — try again in a minute.'},
+      {status: 429, headers: {'Retry-After': '60', 'Cache-Control': 'no-store'}})
   }
+  if (throttle('ip:' + ip, 5)) return limited()
+  const {email = '', password, code} = (await req.json().catch(() => null)) || {}
+  if (typeof email !== 'string' || email.length > 320 || typeof password !== 'string' || !password || password.length > 1024)
+    return j({error: 'Please enter a password.'}, 400)
 
-  if (PASSWORD_HASH && verifyPassword(password))
-    return new Response(JSON.stringify({ ok: true, role: 'admin' }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json', 'Set-Cookie': ownerSetCookie() },
-    })
-  if (!email && !PASSWORD_HASH)
-    return j({ error: 'The owner password is not set — log in with email or run `node scripts/set-password.mjs`.' }, 503)
-  return j({ error: email ? 'Incorrect email or password.' : 'Incorrect password.' }, 401)
+  const subject = principal(email)
+  if (throttle('account:' + subject, 15)) return limited(subject)
+  const user = email ? verifyUser(email, password) : null
+  // Secure deployments separate the owner login from the team namespace.
+  const owner = !user && (!email || !required()) && PASSWORD_HASH && verifyPassword(password)
+  if (!user && !owner) {
+    audit('login.denied', ip, subject)
+    return j({error: email ? 'Incorrect email or password.' : 'Incorrect password.'}, 401)
+  }
+  if (required() && (owner || user.role === 'admin')) {
+    if (!code) {
+      audit('login.second_factor_required', ip, subject)
+      return j({mfaRequired: true, error: 'Enter the six-digit code from your authenticator.'}, 401)
+    }
+    if (!acceptCode(owner ? 'owner' : user.id, code)) {
+      audit('login.second_factor_denied', ip, subject)
+      return j({mfaRequired: true, error: 'Invalid or expired code. Try a fresh code.'}, 401)
+    }
+  }
+  audit('login.success', ip, subject)
+  return Response.json({ok: true, role: user?.role || 'admin', name: user?.name}, {
+    headers: {'Cache-Control': 'no-store', 'Set-Cookie': user ? userSetCookie(user) : ownerSetCookie()},
+  })
 }
