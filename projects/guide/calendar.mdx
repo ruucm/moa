@@ -24,7 +24,9 @@ export const opening = [
 
 `<Calendar>` puts dated events on a month grid: a single day, or a bar across several days. The same
 events stand as a list under the grid, with their dates written out and room for a sentence or two, so
-nothing depends on a tooltip. Picking an event in the grid goes to its line in the list.
+nothing depends on a tooltip. Picking an event in the grid goes to its line in the list. Cards above
+the calendar bring key dates from different months together. Pick one to open the month and focus the
+event's details. A range appears as one strip with both dates, linked to its first day.
 
 When a plan hangs on one day — a launch, a filming day, a first appointment — name that day as an
 anchor and give the other events as distances from it. The reader can then move the day and see every
@@ -40,7 +42,7 @@ date follow. The dates on this page are examples.
 
 ## Every month at once
 
-<Calendar view="all" weekStart={1} today="2027-03-10" kinds={kinds} start="2027-02" events={[
+<Calendar view="all" highlights={['work', 'open']} weekStart={1} today="2027-03-10" kinds={kinds} start="2027-02" events={[
   { start: '2027-02-22', end: '2027-03-12', title: 'Print the catalogue', short: 'Print', kind: 'work' },
   { date: '2027-03-31', title: 'Catalogue in the shop', short: 'In shop', kind: 'open' },
 ]} />
@@ -51,6 +53,7 @@ date follow. The dates on this page are examples.
 |---|---|
 | `events` | The events (below). |
 | `kinds` | The legend: `{ id, label, tone, solid }`. `tone` is `accent`, `info`, `success`, `warning`, `danger` or `muted`; `solid: true` fills the bar, for the few events that must stand out. |
+| `highlights` | By default, show the events with `solid: true` kinds above the calendar. Pass an array of kind ids (for example `['work', 'open']`) to choose which to show instead, or `false` to hide them. The day count is relative to `today`. |
 | `anchors` | Days the reader can move: `{ id, label, date, min, max, minNote, maxNote, note }`. A date before `min` or after `max` goes back to that limit, and `minNote` or `maxNote` says why. |
 | `view` | `month` shows one month at a time with buttons to step; `all` stacks them. Printing shows every month either way. |
 | `month` | The month to open on while today is still before it, `'2027-01'`. After that, and without it, the calendar opens on today's month. |
