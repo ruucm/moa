@@ -1,6 +1,6 @@
 ---
 name: moa-add-page
-description: Write a new MDX report page into a project on the local MOA hub (default port 5001) — front-matter exports, sidebar group/order, the built-in shared components (Stats, DataTable, Checks, Issues, Timeline, Progress, Callout, Badge, Lessons, Rules, MediaGrid), slide decks (Deck, Slide), maps of places (PlaceMap) and 3D models to turn (Model3D), media placement, and mobile-safe layout. Use when asked to add a page/report/doc to moa or the hub (모아에 문서·리포트·페이지 추가), to make slides or a presentation in moa (슬라이드·발표 자료), to put places on a map — listings, restaurants, a trip (지도·매물 지도·맛집 지도·여행 지도), to write up results as an mdx report, or to update an existing hub document.
+description: Write a new MDX report page into a project on the local MOA hub (default port 5001) — front-matter exports, sidebar group/order, the built-in shared components (Stats, DataTable, Checks, Issues, Timeline, Progress, Callout, Badge, Lessons, Rules, MediaGrid), slide decks (Deck, Slide), maps of places (PlaceMap), 3D models to turn (Model3D) and calendars (Calendar), media placement, and mobile-safe layout. Use when asked to add a page/report/doc to moa or the hub (모아에 문서·리포트·페이지 추가), to make slides or a presentation in moa (슬라이드·발표 자료), to put places on a map — listings, restaurants, a trip (지도·매물 지도·맛집 지도·여행 지도), to lay out dates on a calendar — a plan, a schedule (달력·일정표·계획), to write up results as an mdx report, or to update an existing hub document.
 ---
 
 # Add a document (.mdx) to the MOA hub
@@ -157,6 +157,30 @@ When asked to show a 3D model the reader can turn (3D 모델 · 돌려 보기 ·
   the first view is where the model starts. `labels` are numbered points with a list under the model
 - `locale: 'ko'` puts the component's own words in Korean. For many labels, keep them in `../src/<name>.json`
 - Full reference and a live example: `projects/guide/models.mdx` (`/p/guide/models`)
+
+### Calendars (`Calendar`)
+
+When asked for a calendar, a schedule or a plan by date (달력 · 일정표 · 계획), give `<Calendar>` the events; don't build a
+grid by hand:
+
+```mdx
+<Calendar locale="ko" holidays="kr"
+  kinds={[{ id: 'key', label: 'Launch', tone: 'accent', solid: true }, { id: 'work', label: 'Work', tone: 'info' }]}
+  anchors={[{ id: 'launch', label: 'Launch day', date: '2027-02-03', min: '2027-01-25' }]}
+  events={[
+    { start: '2027-01-04', end: { from: 'launch', day: -1 }, title: 'Build', kind: 'work' },
+    { from: 'launch', title: 'Launch', kind: 'key', detail: 'Goes live at 10:00.' },
+    { from: 'launch', day: 14, title: 'Review', kind: 'work', tentative: true, workday: true },
+  ]} />
+```
+
+- An event is a day (`date`), a range (`start`–`end`, both included) or a distance from an anchor (`from`, `day`, `days`).
+  Dates are `YYYY-MM-DD`; one that does not exist is named under the calendar
+- Give events hung on a movable day as distances, not dates, so moving the anchor moves them all. Moving it changes only the
+  reader's screen: when the plan itself changes, change the anchor's `date` in the file
+- `short` is the name on a phone (four or five letters fit); `detail` shows in the list under the grid
+- Full reference and live examples: `projects/guide/calendar.mdx` (`/p/guide/calendar`)
+
 Markdown tables (GFM) work too, and tables are automatically wrapped in a horizontal scroll box.
 
 ## Project-local components

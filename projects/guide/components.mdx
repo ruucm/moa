@@ -179,6 +179,21 @@ numbered points listed under it. See [3D models](/p/guide/models) for the props 
   labels={[{ title: 'Cable slot', sub: '6 mm wide', at: [0, 12, 8], tone: 'accent' }]} />
 ```
 
+## Calendar — Events on a Month Grid
+
+`<Calendar>` puts dated events on a month grid, a day or a bar across several days, with the same events
+as a list under it. When a plan hangs on one day, the reader can move that day and see every date follow.
+See [Calendars](/p/guide/calendar) for the props and live examples.
+
+```mdx
+<Calendar kinds={[{ id: 'work', label: 'Work', tone: 'info' }]}
+  anchors={[{ id: 'launch', label: 'Launch day', date: '2027-02-03' }]}
+  events={[
+    { start: '2027-01-04', end: { from: 'launch', day: -1 }, title: 'Build', kind: 'work' },
+    { from: 'launch', title: 'Launch', kind: 'work' },
+  ]} />
+```
+
 ## Images in Markdown
 
 `![caption](/my-project/still-01.png)` is click-to-zoom too — the alt text becomes the viewer

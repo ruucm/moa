@@ -1,0 +1,118 @@
+/* <Calendar> — a month grid and the same events as a list (calendar.jsx). Everything sizes to the box it sits in,
+   not to the window: under 34rem the days show the short names and the list drops to one column. */
+.root { --lane: 24px; container-type: inline-size; min-width: 0; margin: var(--space-6) 0 var(--space-8); color: var(--color-text-primary); font-size: var(--font-size-sm); line-height: 1.5; }
+.root *, .root *::before, .root *::after { box-sizing: border-box; }
+.root p, .root ul, .root ol, .root fieldset { margin: 0; padding: 0; }
+.root button, .root input { margin: 0; font: inherit; }
+.root button { -webkit-tap-highlight-color: transparent; }
+.root [hidden] { display: none; }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.root .title { margin-bottom: var(--space-3); font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); line-height: 1.35; }
+
+/* An anchor: the day the plan hangs on */
+.root .anchor { min-width: 0; margin-bottom: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-3); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-surface-subtle); }
+.anchorName { float: left; width: 100%; margin: 0 0 var(--space-2); padding: 0; font-weight: var(--font-weight-semibold); }
+.anchorRow { clear: both; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.button { min-height: 36px; padding: 0 12px; border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); background: var(--color-surface-panel); color: var(--color-text-primary); cursor: pointer; }
+.button:hover:not(:disabled) { background: var(--color-surface-hover); }
+.button:disabled { border-color: var(--color-border-subtle); color: var(--color-text-muted); cursor: default; }
+.reset { border-color: transparent; background: transparent; color: var(--color-accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.date { min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); background: var(--color-surface-panel); color: var(--color-text-primary); font-weight: var(--font-weight-semibold); }
+.root .hint { margin-top: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-size-xs); }
+.root .said { margin-bottom: var(--space-3); color: var(--color-warning-text); font-weight: var(--font-weight-medium); }
+.root .quiet { margin: 0; }
+
+/* The month's name, the steps, the legend */
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
+.nav { display: flex; align-items: center; gap: var(--space-2); }
+.month { min-width: 7.5em; font-size: var(--font-size-lg); text-align: center; font-variant-numeric: tabular-nums; }
+.step { width: 36px; height: 36px; padding: 0; border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); background: var(--color-surface-panel); color: var(--color-text-primary); font-size: 20px !important; line-height: 1; cursor: pointer; }
+.step:hover:not(:disabled) { background: var(--color-surface-hover); }
+.step:disabled { border-color: var(--color-border-subtle); color: var(--color-text-muted); cursor: default; }
+.root .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; color: var(--color-text-secondary); font-size: var(--font-size-xs); }
+.root .legend li { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; }
+.swatch { flex: none; width: 12px; height: 12px; border: 1px solid; border-radius: 3px; }
+.button:focus-visible, .step:focus-visible, .date:focus-visible, .event:focus-visible, .item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+
+/* Tones: a soft fill with its own text colour; `solid` is for the events that must stand out */
+.accent { border-color: var(--color-accent-border); background: var(--color-accent-subtle); color: var(--color-accent-text); }
+.info { border-color: var(--color-info-border); background: var(--color-info-surface); color: var(--color-info-text); }
+.success { border-color: var(--color-success-border); background: var(--color-success-surface); color: var(--color-success-text); }
+.warning { border-color: var(--color-warning-border); background: var(--color-warning-surface); color: var(--color-warning-text); }
+.danger { border-color: var(--color-danger-border); background: var(--color-danger-surface); color: var(--color-danger-text); }
+.muted { border-color: color-mix(in srgb, var(--color-border-control) 45%, transparent); background: var(--color-surface-subtle); color: var(--color-text-secondary); }
+.solid.accent { border-color: var(--color-accent-solid); background: var(--color-accent-solid); color: var(--color-text-inverse); }
+.solid.info { border-color: var(--color-info-text); background: var(--color-info-text); color: var(--color-text-inverse); }
+.solid.success { border-color: var(--color-success-text); background: var(--color-success-text); color: var(--color-text-inverse); }
+.solid.warning { border-color: var(--color-warning-text); background: var(--color-warning-text); color: var(--color-text-inverse); }
+.solid.danger { border-color: var(--color-danger-text); background: var(--color-danger-text); color: var(--color-text-inverse); }
+.solid.muted { border-color: var(--color-text-secondary); background: var(--color-text-secondary); color: var(--color-text-inverse); }
+
+/* The grid. Columns are equal, so a bar over n days is n columns wide. A bar is sized from the cell it starts in,
+   and 100% there is the column without its left line (`--line`: every column but the first has one). */
+.page + .page { margin-top: var(--space-6); }
+.root .pageName { margin-bottom: var(--space-2); font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); }
+.root .printOnly { display: none; }
+.root .table { display: table; width: 100%; margin: 0; table-layout: fixed; border-collapse: separate; border-spacing: 0; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface-panel); font-size: inherit; line-height: inherit; }
+.root .table th { height: 32px; padding: 0; border: 0; background: var(--color-surface-subtle); color: var(--color-text-secondary); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); text-align: center; vertical-align: middle; }
+.root .table td { position: relative; height: 84px; padding: 0 0 6px; border: 0; border-top: 1px solid var(--color-border-subtle); border-left: 1px solid var(--color-border-subtle); background: var(--color-surface-panel); text-align: left; vertical-align: top; }
+.root .table td:first-child { border-left: 0; }
+.root .table .out { background: var(--color-surface-page); }
+.root .table th.sun, .sun .num, .holiday { color: var(--color-danger-text); }
+.root .table th.sat, .sat .num { color: var(--color-info-text); }
+.dayHead { display: flex; align-items: center; gap: 4px; min-width: 0; height: 28px; padding: 3px 5px 0; }
+.num { flex: none; min-width: 22px; height: 22px; border-radius: 11px; font-weight: var(--font-weight-medium); line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+.now .num { background: var(--color-text-primary); color: var(--color-text-inverse); font-weight: var(--font-weight-bold); }
+.holiday { min-width: 0; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.gap { height: var(--lane); margin-bottom: 2px; }
+.root .event { position: relative; z-index: 1; display: block; width: calc(var(--span) * (100% + var(--line)) - var(--line) - 4px); height: var(--lane); margin: 0 2px 2px; padding: 0 6px; overflow: hidden; border-width: 1px; border-style: solid; border-radius: 6px; font-size: 12px; font-weight: var(--font-weight-semibold); line-height: calc(var(--lane) - 2px); text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.root .event:hover { filter: brightness(.96); }
+.root .fromBefore { width: calc(var(--span) * (100% + var(--line)) - var(--line) - 2px); margin-left: 0; border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.root .goesOn { width: calc(var(--span) * (100% + var(--line)) - var(--line) - 2px); border-right-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.root .fromBefore.goesOn { width: calc(var(--span) * (100% + var(--line)) - var(--line)); }
+.root .tentative { border-style: dashed; }
+.root .solid.tentative { border-color: var(--color-surface-panel); }
+.root .done { border-color: var(--color-border-control); background: var(--color-surface-subtle); color: var(--color-text-secondary); }
+.root .on { box-shadow: 0 0 0 2px var(--color-surface-panel), 0 0 0 4px var(--color-focus); z-index: 2; }
+.short { display: none; }
+
+/* The list */
+.root .none { padding: var(--space-4) 0; color: var(--color-text-secondary); }
+.root .list { margin-top: var(--space-4); list-style: none; border-top: 1px solid var(--color-border-subtle); }
+.root .item { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: 2px var(--space-4); margin: 0; padding: 10px 8px; border-bottom: 1px solid var(--color-border-subtle); scroll-margin: 5rem 0; }
+.root .itemOn { background: var(--color-accent-subtle); }
+.when { font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
+.length { display: block; color: var(--color-text-secondary); font-size: var(--font-size-xs); font-weight: 400; }
+.what { min-width: 0; overflow-wrap: anywhere; }
+.root .name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: var(--font-size-md); }
+.kind { color: var(--color-text-secondary); font-size: var(--font-size-xs); }
+.mark { padding: 0 7px; border: 1px solid var(--color-border-control); border-radius: 999px; color: var(--color-text-secondary); font-size: 12px; line-height: 20px; }
+.markDone { border-color: var(--color-success-border); background: var(--color-success-surface); color: var(--color-success-text); }
+.markOff { border-color: var(--color-danger-border); background: var(--color-danger-surface); color: var(--color-danger-text); }
+.detail { margin-top: 2px; color: var(--color-text-secondary); line-height: 1.6; }
+.root .detail p { margin: 0 0 4px; }
+.root .problem { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-danger-border); border-radius: var(--radius-sm); background: var(--color-danger-surface); color: var(--color-danger-text); overflow-wrap: anywhere; }
+.root .note { margin-top: var(--space-3); color: var(--color-text-secondary); font-size: var(--font-size-xs); }
+
+@container (max-width: 34rem) {
+  .root .table td { height: 68px; }
+  /* A holiday's name goes under the number. Every day of that week gets the taller head, so the lanes stay level. */
+  .dayHead { flex-direction: column; align-items: flex-start; gap: 0; height: 26px; padding: 2px 2px 0; }
+  .tall .dayHead { height: 39px; }
+  .holiday { max-width: 100%; font-size: 10px; line-height: 13px; letter-spacing: -.03em; }
+  .root .event { padding: 0 3px; font-size: 11px; letter-spacing: -.03em; }
+  .full { display: none; }
+  .short { display: inline; }
+  .root .item { grid-template-columns: minmax(0, 1fr); padding: 10px 4px; }
+  .length { display: inline; margin-left: 8px; }
+  .bar { justify-content: flex-start; }
+}
+
+/* On paper every month shows, without the controls */
+@media print {
+  .root .page[hidden] { display: block; }
+  .root .printOnly { display: block; }
+  .root .nav, .root .anchorRow, .root .hint, .root .said { display: none; }
+  .root .page { break-inside: avoid; }
+  .root .event, .swatch, .now .num { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

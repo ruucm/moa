@@ -1,0 +1,87 @@
+export const title = 'Calendars'
+export const group = 'Guide'
+export const order = 6
+export const date = '2026-12-31'
+
+export const kinds = [
+  { id: 'open', label: 'Opening', tone: 'accent', solid: true },
+  { id: 'work', label: 'Preparation', tone: 'info' },
+  { id: 'check', label: 'Checks', tone: 'warning' },
+  { id: 'away', label: 'People', tone: 'muted' },
+]
+
+export const opening = [
+  { start: '2027-01-04', end: '2027-01-08', title: 'Paint the walls', short: 'Paint', kind: 'work', done: true },
+  { from: 'open', day: -21, days: 12, title: 'Build the shelves', short: 'Shelves', kind: 'work', detail: 'Two people for the first three days, one after that.' },
+  { from: 'open', day: -7, title: 'Fire inspection', short: 'Fire', kind: 'check', time: '10:00', workday: true, detail: 'The inspector does not come on weekends or holidays.' },
+  { from: 'open', day: -2, days: 2, title: 'Dry run with friends', short: 'Dry run', kind: 'check' },
+  { from: 'open', title: 'The shop opens', short: 'Opens', kind: 'open', detail: 'Doors open at 11:00.' },
+  { from: 'open', day: 14, title: 'Look at the first two weeks', short: 'Review', kind: 'check', tentative: true },
+  { start: '2027-01-11', end: { from: 'open', day: -1 }, title: 'Shopkeeper on site', short: 'On site', kind: 'away', detail: 'From a fixed day until the day before the opening.' },
+]
+
+# Calendars
+
+`<Calendar>` puts dated events on a month grid: a single day, or a bar across several days. The same
+events stand as a list under the grid, with their dates written out and room for a sentence or two, so
+nothing depends on a tooltip. Picking an event in the grid goes to its line in the list.
+
+When a plan hangs on one day — a launch, a filming day, a first appointment — name that day as an
+anchor and give the other events as distances from it. The reader can then move the day and see every
+date follow. The dates on this page are examples.
+
+<Updated at="2026-12-31 · Calendar" />
+
+## A plan that hangs on one day
+
+<Calendar title="Opening a shop" today="2027-01-12" kinds={kinds} events={opening} holidays="kr"
+  anchors={[{ id: 'open', label: 'Opening day', date: '2027-02-03', min: '2027-01-25', minNote: 'The shelves need three weeks.' }]}
+  note="Holidays are the public holidays of Korea." />
+
+## Every month at once
+
+<Calendar view="all" weekStart={1} today="2027-03-10" kinds={kinds} start="2027-02" events={[
+  { start: '2027-02-22', end: '2027-03-12', title: 'Print the catalogue', short: 'Print', kind: 'work' },
+  { date: '2027-03-31', title: 'Catalogue in the shop', short: 'In shop', kind: 'open' },
+]} />
+
+## Props
+
+| Prop | What it does |
+|---|---|
+| `events` | The events (below). |
+| `kinds` | The legend: `{ id, label, tone, solid }`. `tone` is `accent`, `info`, `success`, `warning`, `danger` or `muted`; `solid: true` fills the bar, for the few events that must stand out. |
+| `anchors` | Days the reader can move: `{ id, label, date, min, max, minNote, maxNote, note }`. A date before `min` or after `max` goes back to that limit, and `minNote` or `maxNote` says why. |
+| `view` | `month` shows one month at a time with buttons to step; `all` stacks them. Printing shows every month either way. |
+| `month` | The month to open on while today is still before it, `'2027-01'`. After that, and without it, the calendar opens on today's month. |
+| `start`, `end` | Months to add before the first event or after the last, `'2027-01'`. They never cut events off. |
+| `holidays` | `'kr'` for the public holidays of Korea in 2026 and 2027, or your own list of `{ date, name }`. |
+| `weekStart` | `0` for Sunday (the default) or `1` for Monday. |
+| `locale` | `'ko'` puts the component's own words in Korean. |
+| `title`, `note`, `id` | A name over the calendar, a line under it, and an id to link to. |
+| `today` | A fixed today, for an example or a test. Leave it out: the reader's own date is used. |
+
+## Events
+
+Dates are written `YYYY-MM-DD` and are whole days, so they are the same day in every time zone.
+
+| Field | What it does |
+|---|---|
+| `date` | One day. With `days`, that many days from it. |
+| `start`, `end` | A range, both days included. Either can be a distance from an anchor, `{ from: 'open', day: -1 }` — a bar that begins on a fixed day and ends with the plan. |
+| `from`, `day`, `days` | A distance from an anchor: `{ from: 'open', day: -7 }` is a week before it, `day: 0` the day itself. `days` is the length, 1 if left out. |
+| `title`, `short` | The name, and a shorter one for the grid on a phone. Four or five letters fit. |
+| `kind` | The id of a kind. |
+| `detail`, `time` | Text for the list. `detail` can hold elements. |
+| `tentative`, `done` | A dashed outline and the word Tentative, or a tick and the word Done. |
+| `workday` | Says so in the list when the event falls on a weekend or a holiday. |
+
+A date that does not exist (`2027-02-30`), an end before its start, or an unknown anchor is named under
+the calendar instead of being guessed. An event with the wrong date would be worse than a missing one.
+
+## Holidays
+
+The Korean holidays come from the yearly 월력요항 and are kept in `components/report/calendar-dates.mjs`.
+Add a year there when its list is published; until then that year shows none.
+
+<FooterNote>Every event on this page is an example.</FooterNote>

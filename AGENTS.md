@@ -393,7 +393,7 @@ page sticks under the strip with `top: var(--moa-tabs-h)` (0 without the strip).
 
 `Stats` `DataTable` `Checks` `Issues` `Timeline` `Progress` `Callout` `Badge` `Lessons`
 `Rules` `Figure` `MediaGrid` `Updated` `FooterNote` — for slide decks `Deck` `Slide` `Notes`
-`SlideGrid` `SlideChecklist` — for maps `PlaceMap` — and for 3D models `Model3D`
+`SlideGrid` `SlideChecklist` — for maps `PlaceMap` — for 3D models `Model3D` — and for calendars `Calendar`
 
 Implementation: `components/shared.jsx` · usage with live examples:
 `projects/guide/components.mdx` (in the browser: `/p/guide/components`)
@@ -423,6 +423,15 @@ Implementation: `components/shared.jsx` · usage with live examples:
   live example: `projects/guide/models.mdx` (`/p/guide/models`) · implementation
   `components/report/model3d.jsx`. three.js r188 ships in `components/report/vendor/` and loads only on
   a page that shows a model, so a shared link shows it too.
+
+- **Calendars** — `<Calendar events={[…]} />` puts dated events on a month grid, a day or a bar across days,
+  with the same events as a dated list under it. When a plan hangs on one day (a launch, a first treatment),
+  name it in `anchors` and give the events as distances from it (`{ from: 'launch', day: -7 }`): the reader
+  moves that day and every date follows, on their screen only. `holidays="kr"` marks Korea's public holidays
+  (2026 and 2027), and `workday: true` says when an event falls on a day off. A date that does not exist is
+  named under the calendar, never guessed. Props and live examples: `projects/guide/calendar.mdx`
+  (`/p/guide/calendar`) · implementation `components/report/calendar.jsx`, with the date arithmetic in
+  `components/report/calendar-dates.mjs` (`node --test tests/calendar-dates.test.mjs`).
 
 - **Images are click-to-zoom** — `Figure`, `MediaGrid` and Markdown `![]()` images all open the
   same viewer (`components/report/lightbox.jsx`); every image on the page is one gallery, so
