@@ -41,6 +41,10 @@ const OSM = {
   url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
   maxZoom: 19,
+  // What a tile request says of the page that asks: the site's origin, never the page's address. The <img> carries it
+  // itself, so it holds where the site sends no referrer at all (Referrer-Policy: no-referrer on a hardened hub) —
+  // OpenStreetMap's tile servers answer a request without a Referer with an "Access blocked" picture, not the map.
+  referrerPolicy: 'strict-origin',
 }
 // Legend entries and badges name a tone; the tones are the design tokens, so text on them stays readable.
 const TONES = {
@@ -553,7 +557,7 @@ function MapCanvas({ cfg, T, items, byId, selId, initial, focus, onPick, onClust
       map = L.map(boxRef.current, { scrollWheelZoom: !!wheel, zoomSnap: 0.5 })
       map.attributionControl.setPosition('bottomleft')
       map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>')
-      L.tileLayer(c.tiles.url, { maxZoom: c.tiles.maxZoom || 19, attribution: c.tiles.attribution || '' }).addTo(map)
+      L.tileLayer(c.tiles.url, { maxZoom: c.tiles.maxZoom || 19, attribution: c.tiles.attribution || '', referrerPolicy: c.tiles.referrerPolicy || false }).addTo(map)
       st.current = { map, L, layer: L.layerGroup().addTo(map) }
       const init = initRef.current || {}
       const ids = (init.ids || []).filter((id) => known[id] && hasLoc(known[id]))

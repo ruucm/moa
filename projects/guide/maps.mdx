@@ -156,7 +156,7 @@ import listings from '../src/listings.json'
 | `dday` | `{ field, past, today }` — a date field (`YYYY-MM-DD` or `YYYYMMDD`, `date` by default) counted from today. |
 | `mutedLabel`, `legendNote`, `hint`, `updated` | Words for the legend and the line under the list (`hint: false` drops the line). |
 | `height`, `center`, `zoom` | The map's height in px (520 by default) and a fixed starting view instead of fitting every place. |
-| `tiles` | `{ url, attribution, maxZoom }` for another tile server. |
+| `tiles` | `{ url, attribution, maxZoom, referrerPolicy }` for another tile server. |
 | `id` | Keeps the remembered filters — and the saved places — of two maps on one page apart. |
 | `favorites` | Hearts are on by default. `false` turns them off; `{ key }` names the saved list, so maps on one page with the same key share it. |
 
@@ -217,4 +217,8 @@ view itself. Filters, the sort and the Saved chip are remembered in the browser 
 
 The map is OpenStreetMap, drawn with Leaflet 1.9.4, which ships with moa — shared links show the map
 with nothing to set up. OpenStreetMap's public tiles are for light use and need their attribution,
-which stays in the corner; a busy hub can pass its own `tiles`.
+which stays in the corner; a busy hub can pass its own `tiles`. A tile is asked for with the site's
+origin as its referrer and nothing of the page's address (`referrerPolicy: 'strict-origin'`, set on
+the tile itself): OpenStreetMap turns away a request without one and sends an "Access blocked" square,
+which is what a hub that answers with `Referrer-Policy: no-referrer` would otherwise show.
+`tiles.referrerPolicy` sets another value for a server that asks for one, and `false` leaves it to the page.

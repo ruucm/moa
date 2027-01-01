@@ -86,6 +86,27 @@ test('지도는 표시 · 카드를 그리고 칩 · 찾기 · 정렬로 지도�
   await expect(trip(page).locator('[data-pmap="sort"]')).toHaveValue(/title/)
 })
 
+test('지도 그림은 사이트가 Referer 를 막아도(Referrer-Policy: no-referrer) 사이트 출처만 Referer 로 달아 받아 온다', async ({ page }) => {
+  // The HTTPS deployment answers every page with "Referrer-Policy: no-referrer", so a page's address (a shared link's
+  // token) never leaves the site. OpenStreetMap's tile server turns away a request that carries no Referer — it sends
+  // its "Access blocked" picture in place of the map — so a tile asks with the site's origin, and only the origin.
+  await page.route('**/p/guide/maps', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback()
+    const response = await route.fetch()
+    await route.fulfill({ response, headers: { ...response.headers(), 'referrer-policy': 'no-referrer' } })
+  })
+  const referers = []
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
+  await page.route('https://tile.openstreetmap.org/**', (route) => {
+    referers.push(route.request().headers().referer || '(none)')
+    return route.fulfill({ status: 200, contentType: 'image/png', body: pixel })
+  })
+  await openMaps(page)
+  await expect.poll(() => referers.length).toBeGreaterThan(0)
+  expect([...new Set(referers)]).toEqual([new URL(page.url()).origin + '/'])
+  await expect(trip(page).locator('img.leaflet-tile').first()).toHaveAttribute('referrerpolicy', 'strict-origin')
+})
+
 test('크게 보기는 사진을 넘기고 Esc 로 사진 · 크게 보기를 차례로 닫고 초점을 돌려준다', async ({ page }) => {
   await openMaps(page)
   const card = trip(page).locator('[data-pmap="card"]').first()
